@@ -24,12 +24,11 @@ export function ProductCard({ product, priority = false }: { product: CatalogPro
           </span>
           <WishlistToggle
             item={product}
-            ariaLabel={`เพิ่ม ${product.name} ในรายการโปรด`}
             showLabel={false}
             className="pointer-events-auto inline-flex h-10 w-10 items-center justify-center border border-on-surface/30 bg-surface-dim/80 text-on-surface transition-colors hover:bg-primary hover:text-on-primary hover:border-primary"
           />
         </div>
-        <div className="absolute bottom-0 left-0 right-0 translate-y-full bg-surface-dim/90 px-4 py-3 text-on-surface transition-transform duration-300 group-hover:translate-y-0">
+        <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 right-0 translate-y-full bg-surface-dim/90 px-4 py-3 text-on-surface transition-transform duration-300 group-hover:translate-y-0">
           <span className="inline-flex items-center gap-2 font-label-caps text-label-caps">
             ดูรายละเอียด <Icon name="arrow-right" size={15} />
           </span>

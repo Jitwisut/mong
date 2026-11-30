@@ -62,7 +62,7 @@ export const categories: Category[] = [
     description: "ทองคำแท่งและทองรูปพรรณ อยู่ระหว่างจัดเตรียมรายการ สอบถามราคาทองวันนี้ได้โดยตรง",
     image: "/images/coin-red-case.jpg",
     alt: "เหรียญทองคำจำนวนมากในตลับสีแดง",
-    href: "/watches/rolex-submariner?category=gold",
+    href: "/products?category=gold",
   },
   {
     id: 2,
@@ -70,7 +70,7 @@ export const categories: Category[] = [
     description: "เหรียญไทย เหรียญกษาปณ์ ธนบัตร และเหรียญที่ระลึกจากหลายยุคสมัย",
     image: "/images/category-coins-wikimedia.jpg",
     alt: "เหรียญไทยหลายชนิดจัดแสดงรวมกัน",
-    href: "/watches/rolex-submariner?category=coins",
+    href: "/products?category=coins",
   },
   {
     id: 3,
@@ -78,7 +78,7 @@ export const categories: Category[] = [
     description: "พระพิมพ์ไทยและวัตถุมงคลคัดสรร พร้อมคำแนะนำจากผู้เชี่ยวชาญ",
     image: "/images/category-amulets-wikimedia.jpg",
     alt: "พระพิมพ์ไทยและพระเครื่องหลายองค์แขวนเรียงกัน",
-    href: "/watches/rolex-submariner?category=amulets",
+    href: "/products?category=amulets",
   },
   {
     id: 4,
@@ -86,7 +86,7 @@ export const categories: Category[] = [
     description: "เครื่องประดับและของสะสมคัดสรรจากหลากหลายยุคสมัย",
     image: "/images/diamond-gemstone-jewelry-tray-poster.jpg",
     alt: "ถาดเครื่องประดับเพชรและพลอยสีคัดสรร",
-    href: "/watches/rolex-submariner?category=jewelry",
+    href: "/products?category=jewelry",
   },
   {
     id: 5,
@@ -94,7 +94,7 @@ export const categories: Category[] = [
     description: "นาฬิกาหรูคัดสรร พร้อมภาพสินค้าจริงและรายละเอียดชุดกล่อง–ใบรับประกัน",
     image: "/images/pp-calatrava-pilot-01.jpg",
     alt: "นาฬิกาหรู Patek Philippe Calatrava Pilot Travel Time ตัวเรือนทองโรสโกลด์",
-    href: "/watches/rolex-submariner?category=watches",
+    href: "/products?category=watches",
   },
 ];
 

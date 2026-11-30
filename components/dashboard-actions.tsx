@@ -1,17 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Icon } from "./icons";
 
 interface DashboardActionsProps {
   title?: string;
   description?: string;
   showListingActions?: boolean;
+  isSubmitting?: boolean;
+  isUploading?: boolean;
+  databaseConfigured?: boolean;
+  onSaveDraft?: () => { ok: boolean; message: string };
   onPublish?: () => void;
+  onAddNew?: () => void;
 }
 
-export function DashboardActions({ title = "ลงรายการใหม่", description, showListingActions = true, onPublish }: DashboardActionsProps) {
+export function DashboardActions({
+  title = "ลงรายการใหม่",
+  description,
+  showListingActions = true,
+  isSubmitting = false,
+  isUploading = false,
+  databaseConfigured = true,
+  onSaveDraft,
+  onPublish,
+  onAddNew,
+}: DashboardActionsProps) {
   // เดิมบรรทัดคำอธิบายเป็น `description ?? status` ซึ่ง description มีค่าเสมอ
   // ทำให้ข้อความตอบกลับของปุ่ม "บันทึกร่าง" ไม่เคยแสดงเลย
   const [status, setStatus] = useState<string | null>(null);
@@ -22,15 +36,20 @@ export function DashboardActions({ title = "ลงรายการใหม่
   }, [title]);
 
   const saveDraft = () => {
-    try {
-      window.localStorage.setItem("korn-coins-draft", new Date().toISOString());
-      setStatus("บันทึกร่างเรียบร้อยแล้ว");
-    } catch {
-      setStatus("บันทึกร่างไม่สำเร็จ เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล");
+    if (onSaveDraft) {
+      const result = onSaveDraft();
+      setStatus(result.message);
+      return;
     }
+
+    setStatus("ไม่พบฟอร์มสำหรับบันทึกร่าง");
   };
 
   const publishListing = () => {
+    if (isSubmitting || isUploading || !databaseConfigured) {
+      return;
+    }
+
     if (onPublish) {
       onPublish();
       return;
@@ -44,6 +63,13 @@ export function DashboardActions({ title = "ลงรายการใหม่
     window.location.assign("/");
   };
 
+  const publishDisabled = isSubmitting || isUploading || !databaseConfigured;
+  const publishLabel = isSubmitting
+    ? "กำลังบันทึก..."
+    : isUploading
+      ? "กำลังอัปโหลดรูป..."
+      : "เผยแพร่รายการ";
+
   // บนมือถือแถบนี้สูงกว่า 200px และ MobileDashboardMenu ก็ปักที่ top-0 อยู่แล้ว
   // ถ้าปักทั้งคู่จะซ้อนกัน (z-40 มุดใต้ z-50) จึงให้ปักเฉพาะจอ md ขึ้นไป
   return (
@@ -56,15 +82,24 @@ export function DashboardActions({ title = "ลงรายการใหม่
         <button className="order-last inline-flex min-h-11 items-center px-3 py-2 font-label-caps text-label-caps tracking-widest text-on-surface-variant transition-colors hover:text-primary sm:order-none" onClick={logout} type="button">ออกจากระบบ</button>
         {showListingActions ? (
           <>
-            <button className="flex-1 whitespace-nowrap px-6 py-3 border border-outline text-on-surface font-label-caps text-label-caps hover:bg-surface-container transition-colors sm:flex-none" onClick={saveDraft} type="button">บันทึกร่าง</button>
-            <button className="flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap px-6 py-3 bg-primary text-on-primary font-label-caps text-label-caps hover:bg-primary-container hover:text-on-primary-container transition-colors sm:flex-none" onClick={publishListing} type="button">
-              เผยแพร่รายการ <Icon name="arrow-right" size={16} />
+            <button className="flex-1 min-h-11 whitespace-nowrap px-6 py-3 border border-outline text-on-surface font-label-caps text-label-caps hover:bg-surface-container transition-colors sm:flex-none" onClick={saveDraft} type="button">บันทึกร่าง</button>
+            <button
+              className="flex-1 min-h-11 inline-flex items-center justify-center gap-2 whitespace-nowrap px-6 py-3 bg-primary text-on-primary font-label-caps text-label-caps hover:bg-primary-container hover:text-on-primary-container transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
+              disabled={publishDisabled}
+              onClick={publishListing}
+              type="button"
+            >
+              {publishLabel} <Icon name="arrow-right" size={16} />
             </button>
           </>
         ) : (
-          <Link className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap bg-primary px-5 py-3 font-label-caps text-label-caps text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container sm:w-auto" href="/admin#add-item">
+          <button
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap bg-primary px-5 py-3 font-label-caps text-label-caps text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container sm:w-auto"
+            onClick={onAddNew}
+            type="button"
+          >
             เพิ่มรายการใหม่ <Icon name="arrow-right" size={16} />
-          </Link>
+          </button>
         )}
       </div>
     </div>

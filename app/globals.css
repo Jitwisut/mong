@@ -97,22 +97,21 @@ button {
   transform: translateY(0);
 }
 
-input[type="text"],
-input[type="number"],
-select,
-textarea {
-  border-top: none;
-  border-left: none;
-  border-right: none;
-  border-radius: 0;
-  padding-left: 0;
-  padding-right: 0;
-  background-color: transparent;
+@layer base {
+  input[type="text"],
+  input[type="number"],
+  select {
+    border-top-width: 0;
+    border-left-width: 0;
+    border-right-width: 0;
+    border-radius: 0;
+    padding-left: 0;
+    padding-right: 0;
+    background-color: transparent;
+  }
 }
 
 .admin-price-input {
-  padding-left: 0 !important;
-  padding-right: 0 !important;
   -moz-appearance: textfield;
 }
 

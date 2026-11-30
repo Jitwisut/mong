@@ -1,6 +1,7 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useMemo, useState } from "react";
 import { catalogProducts, categoryLabels, type CatalogProduct } from "./catalog-data";
 import { Icon } from "./icons";
@@ -19,25 +20,26 @@ interface PublicNavProps {
 
 const navItems = [
   { label: "หน้าแรก", href: "/", key: "home" },
-  { label: "ทองคำ", href: "/watches/rolex-submariner?category=gold", key: "gold" },
-  { label: "เหรียญ,ธนบัตร", href: "/watches/rolex-submariner?category=coins", key: "coins" },
-  { label: "พระเครื่อง", href: "/watches/rolex-submariner?category=amulets", key: "amulets" },
-  { label: "เครื่องประดับ", href: "/watches/rolex-submariner?category=jewelry", key: "jewelry" },
-  { label: "นาฬิกา", href: "/watches/rolex-submariner?category=watches", key: "watches" },
+  { label: "ทองคำ", href: "/products?category=gold", key: "gold" },
+  { label: "เหรียญ,ธนบัตร", href: "/products?category=coins", key: "coins" },
+  { label: "พระเครื่อง", href: "/products?category=amulets", key: "amulets" },
+  { label: "เครื่องประดับ", href: "/products?category=jewelry", key: "jewelry" },
+  { label: "นาฬิกา", href: "/products?category=watches", key: "watches" },
   { label: "บริการ", href: "/contact", key: "services" },
 ] as const;
 
 const baseSearchItems = [
-  { label: "ทองคำ", description: "ทองคำแท่งและทองรูปพรรณ อยู่ระหว่างจัดเตรียมรายการ", href: "/watches/rolex-submariner?category=gold" },
-  { label: "เหรียญ,ธนบัตร", description: "เหรียญไทย เหรียญกษาปณ์ ธนบัตร และเหรียญที่ระลึก", href: "/watches/rolex-submariner?category=coins" },
-  { label: "พระเครื่อง", description: "พระพิมพ์ไทยและวัตถุมงคลคัดสรร", href: "/watches/rolex-submariner?category=amulets" },
-  { label: "เครื่องประดับ", description: "เครื่องประดับและของสะสมคัดสรร", href: "/watches/rolex-submariner?category=jewelry" },
-  { label: "นาฬิกา", description: "นาฬิกาหรูคัดสรร พร้อมภาพสินค้าจริง", href: "/watches/rolex-submariner?category=watches" },
+  { label: "ทองคำ", description: "ทองคำแท่งและทองรูปพรรณ อยู่ระหว่างจัดเตรียมรายการ", href: "/products?category=gold" },
+  { label: "เหรียญ,ธนบัตร", description: "เหรียญไทย เหรียญกษาปณ์ ธนบัตร และเหรียญที่ระลึก", href: "/products?category=coins" },
+  { label: "พระเครื่อง", description: "พระพิมพ์ไทยและวัตถุมงคลคัดสรร", href: "/products?category=amulets" },
+  { label: "เครื่องประดับ", description: "เครื่องประดับและของสะสมคัดสรร", href: "/products?category=jewelry" },
+  { label: "นาฬิกา", description: "นาฬิกาหรูคัดสรร พร้อมภาพสินค้าจริง", href: "/products?category=watches" },
   { label: "บริการรับซื้อ–ขาย", description: "ประเมิน ตรวจสอบ และให้คำปรึกษา", href: "/contact" },
   { label: "ติดต่อ KORN & COINS", description: "สอบถามข้อมูลและนัดหมายเข้าชมร้าน", href: "/contact" },
 ];
 
 export function PublicNav({ active = null, mobileMenu = true, variant = "home", searchProducts }: PublicNavProps) {
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [wishlistOpen, setWishlistOpen] = useState(false);
@@ -69,11 +71,35 @@ export function PublicNav({ active = null, mobileMenu = true, variant = "home", 
   }, []);
   const closeWishlist = useCallback(() => setWishlistOpen(false), []);
 
+  const openSearch = () => {
+    setMenuOpen(false);
+    setWishlistOpen(false);
+    setSearchOpen(true);
+  };
+
+  const toggleWishlist = () => {
+    setMenuOpen(false);
+    setSearchOpen(false);
+    setQuery("");
+    setWishlistOpen((open) => !open);
+  };
+
+  const toggleMobileMenu = () => {
+    setSearchOpen(false);
+    setWishlistOpen(false);
+    setMenuOpen((open) => !open);
+  };
+
   useModalDismiss(searchOpen, closeSearch);
   useModalDismiss(wishlistOpen, closeWishlist);
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const firstMatch = visibleSearchItems[0];
+    if (firstMatch) {
+      closeSearch();
+      router.push(firstMatch.href);
+    }
   };
 
   const renderLinks = (placement: "desktop" | "mobile") =>
@@ -97,7 +123,7 @@ export function PublicNav({ active = null, mobileMenu = true, variant = "home", 
 
   return (
     <>
-      <nav className="docked full-width top-0 sticky z-50 nav-gpu transition-all duration-300">
+      <nav className="w-full top-0 sticky z-50 nav-gpu transition-all duration-300">
         <div
           aria-hidden="true"
           className={`absolute inset-0 -z-10 ${variant === "home" ? "glass-nav" : "bg-surface/60 backdrop-blur-md border-b border-outline-variant"}`}
@@ -109,10 +135,10 @@ export function PublicNav({ active = null, mobileMenu = true, variant = "home", 
           <div className="flex items-center gap-1 sm:gap-2">
             {/* ค้นหาและรายการโปรดต้องเข้าถึงได้บนมือถือด้วย ก่อนหน้านี้ถูกซ่อนไว้หลัง md:
                 ทำให้ผู้ใช้มือถือกดหัวใจเก็บของได้แต่เปิดดูไม่ได้เลย */}
-            <button aria-label="ค้นหา" className={`flex h-10 w-10 items-center justify-center transition-all duration-300 hover:opacity-80 active:scale-95 md:h-11 md:w-11 ${actionTextClass}`} onClick={() => setSearchOpen(true)} type="button">
+            <button aria-label="ค้นหา" className={`flex h-10 w-10 items-center justify-center transition-all duration-300 hover:opacity-80 active:scale-95 md:h-11 md:w-11 ${actionTextClass}`} onClick={openSearch} type="button">
               <Icon name="search" />
             </button>
-            <button aria-label={`รายการโปรด${items.length > 0 ? ` (${items.length} รายการ)` : ""}`} aria-expanded={wishlistOpen} className={`relative flex h-10 w-10 items-center justify-center transition-all duration-300 hover:opacity-80 active:scale-95 md:h-11 md:w-11 ${actionTextClass}`} onClick={() => setWishlistOpen((open) => !open)} type="button">
+            <button aria-label={`รายการโปรด${items.length > 0 ? ` (${items.length} รายการ)` : ""}`} aria-expanded={wishlistOpen} className={`relative flex h-10 w-10 items-center justify-center transition-all duration-300 hover:opacity-80 active:scale-95 md:h-11 md:w-11 ${actionTextClass}`} onClick={toggleWishlist} type="button">
               <Icon name="heart" />
               {items.length > 0 ? (
                 <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] leading-none text-on-primary">{items.length}</span>
@@ -122,7 +148,7 @@ export function PublicNav({ active = null, mobileMenu = true, variant = "home", 
               <Icon name="user" />
             </Link>
             {mobileMenu ? (
-              <button aria-expanded={menuOpen} aria-label={menuOpen ? "ปิดเมนู" : "เปิดเมนู"} className="flex h-10 w-10 items-center justify-center text-primary md:hidden" onClick={() => setMenuOpen((open) => !open)} type="button">
+              <button aria-expanded={menuOpen} aria-label={menuOpen ? "ปิดเมนู" : "เปิดเมนู"} className="flex h-10 w-10 items-center justify-center text-primary md:hidden" onClick={toggleMobileMenu} type="button">
                 <Icon name={menuOpen ? "close" : "menu"} />
               </button>
             ) : null}
@@ -137,21 +163,27 @@ export function PublicNav({ active = null, mobileMenu = true, variant = "home", 
       </nav>
 
       {searchOpen ? (
-        <div className="fixed inset-0 z-[70] bg-black/65 p-4 md:p-10" onClick={closeSearch}>
-          <section aria-label="ค้นหาของสะสม" aria-modal="true" className="max-w-2xl mx-auto bg-surface-container-lowest border border-outline-variant shadow-2xl" onClick={(event) => event.stopPropagation()} role="dialog">
-            <div className="flex justify-between items-center p-5 border-b border-outline-variant">
+        <div className="fixed inset-0 z-[70] overflow-y-auto bg-black/65 p-4 md:p-10" onClick={closeSearch}>
+          <section
+            aria-label="ค้นหาของสะสม"
+            aria-modal="true"
+            className="mx-auto flex max-h-[calc(100vh-2rem)] max-w-2xl flex-col border border-outline-variant bg-surface-container-lowest shadow-2xl md:max-h-[calc(100vh-5rem)]"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-outline-variant p-5">
               <h2 className="font-headline-md text-headline-md text-on-surface">ค้นหาของสะสม</h2>
               <button aria-label="ปิดหน้าค้นหา" className="-mr-2 flex h-11 w-11 items-center justify-center text-on-surface-variant hover:text-primary" onClick={closeSearch} type="button">
                 <Icon name="close" />
               </button>
             </div>
-            <form className="p-5" onSubmit={handleSearchSubmit}>
+            <form className="shrink-0 p-5" onSubmit={handleSearchSubmit}>
               <div className="flex items-center gap-3 border-b border-outline-variant pb-2">
                 <Icon name="search" className="text-primary" />
                 <input autoFocus className="w-full bg-transparent border-0 focus:ring-0 text-body-lg text-on-surface" onChange={(event) => setQuery(event.target.value)} placeholder="เช่น เหรียญ พระเครื่อง หรือบริการ" type="search" value={query} />
               </div>
             </form>
-            <div className="px-5 pb-5 space-y-2">
+            <div className="flex-1 space-y-2 overflow-y-auto px-5 pb-5">
               {visibleSearchItems.length > 0 ? visibleSearchItems.map((item) => (
                 <Link key={`${item.href}-${item.label}`} className="flex items-center justify-between gap-4 border border-outline-variant p-4 hover:bg-surface-container-low transition-colors" href={item.href} onClick={closeSearch}>
                   <span>
@@ -167,7 +199,7 @@ export function PublicNav({ active = null, mobileMenu = true, variant = "home", 
         </div>
       ) : null}
 
-      <WishlistPanel open={wishlistOpen} onClose={() => setWishlistOpen(false)} />
+      <WishlistPanel open={wishlistOpen} onClose={closeWishlist} />
     </>
   );
 }

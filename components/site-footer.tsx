@@ -8,7 +8,7 @@ interface SiteFooterProps {
 
 const footerLinks = [
   { label: "หน้าแรก", href: "/" },
-  { label: "สินค้าทั้งหมด", href: "/watches/rolex-submariner" },
+  { label: "สินค้าทั้งหมด", href: "/products" },
   { label: "บริการของร้าน", href: "/contact" },
   { label: "ติดต่อเรา", href: "/contact" },
 ];
@@ -36,7 +36,7 @@ export function SiteFooter({ variant }: SiteFooterProps) {
 
   if (variant === "contact") {
     return (
-      <footer className="bg-surface-container-lowest full-width border-t border-outline mt-auto">
+      <footer className="bg-surface-container-lowest w-full border-t border-outline mt-auto">
         <div className="w-full py-stack-xl px-gutter grid grid-cols-1 md:grid-cols-4 gap-stack-lg max-w-container mx-auto">
           <div className="flex flex-col space-y-stack-sm md:col-span-2">
             <span className="font-display-lg text-headline-sm text-on-surface">KORN &amp; COINS</span>

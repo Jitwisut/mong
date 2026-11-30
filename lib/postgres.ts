@@ -24,6 +24,11 @@ function shouldUseSsl(connectionString: string) {
   return !/(localhost|127\.0\.0\.1)/i.test(connectionString);
 }
 
+function readPoolMax() {
+  const parsed = Number.parseInt(process.env.DATABASE_POOL_MAX ?? "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 5;
+}
+
 function createPool() {
   const connectionString = process.env.DATABASE_URL;
 
@@ -31,11 +36,18 @@ function createPool() {
     return null;
   }
 
-  return new Pool({
+  const pool = new Pool({
     connectionString,
-    max: Number(process.env.DATABASE_POOL_MAX ?? 5),
+    max: readPoolMax(),
     ssl: shouldUseSsl(connectionString) ? { rejectUnauthorized: false } : undefined,
   });
+
+  // ป้องกัน Node process พังจาก unhandled 'error' event เมื่อ idle connection หลุดกลางคัน
+  pool.on("error", (error) => {
+    console.error("Unexpected PostgreSQL pool error.", error);
+  });
+
+  return pool;
 }
 
 export const postgresPool =

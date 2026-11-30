@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
-import { createInquiry, isInquiryKind } from "../../../lib/inquiry-repository";
+import { createInquiry, inquiryTopicLabels, isInquiryKind } from "../../../lib/inquiry-repository";
 import { isDatabaseConfigured } from "../../../lib/postgres";
+import { checkRateLimit, readClientKey } from "../../../lib/rate-limit";
+
+export const runtime = "nodejs";
+
+const MAX_INQUIRIES_PER_WINDOW = 10;
+const INQUIRY_WINDOW_MS = 10 * 60 * 1000;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_ALLOWED_CHARS = /^[0-9+\-()\s]+$/;
 
 const FIELD_LIMITS = {
   topic: 40,
@@ -24,12 +33,31 @@ function readField(body: JsonRecord, key: keyof typeof FIELD_LIMITS) {
   return typeof value === "string" ? value.trim().slice(0, FIELD_LIMITS[key]) : "";
 }
 
+function isValidPhone(phone: string) {
+  if (!PHONE_ALLOWED_CHARS.test(phone)) {
+    return false;
+  }
+
+  const digits = phone.replace(/\D/g, "");
+  return digits.length >= 8 && digits.length <= 15;
+}
+
 export async function POST(request: Request) {
   // ห้ามตอบสำเร็จถ้าไม่มีที่เก็บข้อมูล ไม่เช่นนั้นข้อความลูกค้าจะหายเงียบๆ
   if (!isDatabaseConfigured()) {
     return NextResponse.json(
       { error: "ระบบรับข้อความยังไม่พร้อมใช้งาน กรุณาติดต่อร้านโดยตรง" },
       { status: 503 },
+    );
+  }
+
+  const clientKey = readClientKey(request);
+  const rateLimit = checkRateLimit(`inquiries:${clientKey}`, MAX_INQUIRIES_PER_WINDOW, INQUIRY_WINDOW_MS);
+
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: `ส่งข้อความถี่เกินไป กรุณารออีก ${Math.ceil(rateLimit.retryAfterSeconds / 60)} นาที` },
+      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } },
     );
   }
 
@@ -40,6 +68,7 @@ export async function POST(request: Request) {
   }
 
   const kind = typeof rawBody.kind === "string" && isInquiryKind(rawBody.kind) ? rawBody.kind : null;
+  const topic = readField(rawBody, "topic");
   const name = readField(rawBody, "name");
   const email = readField(rawBody, "email");
   const phone = readField(rawBody, "phone");
@@ -47,6 +76,10 @@ export async function POST(request: Request) {
 
   if (!kind) {
     return NextResponse.json({ error: "ประเภทคำขอไม่ถูกต้อง" }, { status: 400 });
+  }
+
+  if (topic && !(topic in inquiryTopicLabels)) {
+    return NextResponse.json({ error: "หัวข้อที่เลือกไม่ถูกต้อง" }, { status: 400 });
   }
 
   if (!name) {
@@ -57,10 +90,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "กรุณาระบุอีเมลหรือเบอร์โทรศัพท์อย่างน้อยหนึ่งช่องทาง" }, { status: 400 });
   }
 
+  if (email && !EMAIL_PATTERN.test(email)) {
+    return NextResponse.json({ error: "รูปแบบอีเมลไม่ถูกต้อง" }, { status: 400 });
+  }
+
+  if (phone && !isValidPhone(phone)) {
+    return NextResponse.json({ error: "รูปแบบเบอร์โทรศัพท์ไม่ถูกต้อง กรุณากรอกตัวเลข 8–15 หลัก" }, { status: 400 });
+  }
+
+  if (kind === "contact" && !message) {
+    return NextResponse.json({ error: "กรุณาระบุข้อความที่ต้องการติดต่อ" }, { status: 400 });
+  }
+
   try {
     const inquiry = await createInquiry({
       kind,
-      topic: readField(rawBody, "topic"),
+      topic,
       name,
       email,
       phone,

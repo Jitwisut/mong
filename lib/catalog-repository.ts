@@ -9,6 +9,7 @@ import {
   type ProductCategory,
 } from "../components/catalog-data";
 import { postgresPool } from "./postgres";
+import { deleteUnusedProductImages, extractProductImageIds } from "./product-image-repository";
 
 interface ProductRow {
   id: string;
@@ -46,13 +47,33 @@ export interface CreateCatalogProductInput {
   provenance: string;
 }
 
+export function decodeAndNormalizeSlug(rawSlug: string): string {
+  let decoded = rawSlug;
+  try {
+    decoded = decodeURIComponent(rawSlug);
+  } catch {
+    decoded = rawSlug;
+  }
+
+  return decoded.normalize("NFC");
+}
+
 function isProductImage(value: unknown): value is ProductImage {
   if (typeof value !== "object" || value === null) {
     return false;
   }
 
   const image = value as Record<string, unknown>;
-  return typeof image.id === "number" && typeof image.src === "string" && typeof image.alt === "string";
+  const validKind = image.kind === undefined || image.kind === "image" || image.kind === "video";
+  const validPoster = image.poster === undefined || typeof image.poster === "string";
+
+  return (
+    typeof image.id === "number" &&
+    typeof image.src === "string" &&
+    typeof image.alt === "string" &&
+    validKind &&
+    validPoster
+  );
 }
 
 function readGallery(value: unknown, image: string, name: string) {
@@ -105,21 +126,25 @@ export async function getCatalogProducts(): Promise<CatalogProduct[]> {
   }
 }
 
-export async function getCatalogProductBySlug(slug: string): Promise<CatalogProduct | undefined> {
+export async function getCatalogProductBySlug(rawSlug: string): Promise<CatalogProduct | undefined> {
+  const nfcSlug = decodeAndNormalizeSlug(rawSlug);
+  const nfkdSlug = nfcSlug.normalize("NFKD");
+
   if (!postgresPool) {
-    return getProductBySlug(slug);
+    return getProductBySlug(nfcSlug) ?? getProductBySlug(nfkdSlug);
   }
 
   try {
+    // รองรับทั้ง NFC (มาตรฐานใหม่) และ NFKD (เผื่อข้อมูลภาษาไทยที่เคยบันทึกไว้ก่อนแก้)
     const result = await postgresPool.query<ProductRow>(
-      `SELECT ${productColumns} FROM products WHERE slug = $1 LIMIT 1`,
-      [slug],
+      `SELECT ${productColumns} FROM products WHERE slug = $1 OR slug = $2 LIMIT 1`,
+      [nfcSlug, nfkdSlug],
     );
 
     return result.rows[0] ? rowToProduct(result.rows[0]) : undefined;
   } catch (error) {
     console.error("Catalog product read failed; using static catalog fallback.", error);
-    return getProductBySlug(slug);
+    return getProductBySlug(nfcSlug) ?? getProductBySlug(nfkdSlug);
   }
 }
 
@@ -193,5 +218,23 @@ export async function deleteCatalogProduct(id: string): Promise<CatalogProduct |
     [id],
   );
 
-  return result.rows[0] ? rowToProduct(result.rows[0]) : null;
+  const deleted = result.rows[0] ? rowToProduct(result.rows[0]) : null;
+
+  if (deleted) {
+    const mediaUrls = [
+      deleted.image,
+      ...deleted.gallery.flatMap((entry) => [entry.src, entry.poster ?? ""]),
+    ];
+    const imageIds = extractProductImageIds(mediaUrls);
+
+    if (imageIds.length > 0) {
+      try {
+        await deleteUnusedProductImages(imageIds);
+      } catch (error) {
+        console.error("Orphan product image cleanup failed.", error);
+      }
+    }
+  }
+
+  return deleted;
 }
