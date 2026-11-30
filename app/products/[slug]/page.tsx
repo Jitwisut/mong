@@ -54,7 +54,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
       <main className="flex-grow">
         <div className="w-full max-w-container mx-auto px-gutter py-5">
-          <Link className="inline-flex items-center gap-2 font-label-caps text-label-caps text-on-surface-variant transition-colors hover:text-primary" href={`/watches/rolex-submariner?category=${product.category}`}>
+          <Link className="inline-flex items-center gap-2 font-label-caps text-label-caps text-on-surface-variant transition-colors hover:text-primary" href={`/products?category=${product.category}`}>
             <Icon name="arrow-right" className="rotate-180" size={16} />
             กลับไปดู{categoryLabels[product.category]}ทั้งหมด
           </Link>
@@ -62,7 +62,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
         <section className="w-full max-w-container mx-auto px-gutter pb-12 md:pb-stack-xl">
           <div className="grid grid-cols-1 gap-gutter lg:grid-cols-12 lg:gap-margin-desktop">
-            <ProductGallery images={product.gallery} title={product.name} />
+            <ProductGallery key={product.id} images={product.gallery} title={product.name} />
 
             <div className="flex flex-col py-stack-md lg:col-span-5 lg:py-0">
               <div className="mb-stack-md flex items-center gap-2">
@@ -89,7 +89,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               </div>
 
               <p className="mb-stack-lg font-body-md leading-7 text-on-surface-variant">{product.description}</p>
-              <ProductActions product={product} />
+              <ProductActions key={product.id} product={product} />
 
               <div className="mt-stack-xl flex flex-col gap-stack-sm border-t border-outline-variant pt-stack-md text-on-surface-variant">
                 <div className="flex items-start gap-3">

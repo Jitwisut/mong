@@ -85,14 +85,14 @@ export function ProductActions({ product }: ProductActionsProps) {
       </div>
 
       {dialogMode ? (
-        <div className="fixed inset-0 z-[80] bg-black/65 p-4 md:p-10 flex items-center justify-center" onClick={closeDialog}>
-          <section aria-label={dialogMode === "purchase" ? "สอบถามเพื่อสั่งซื้อ" : "ขอประเมินราคา"} aria-modal="true" className="w-full max-w-lg bg-surface-container-lowest border border-outline-variant shadow-2xl" onClick={(event) => event.stopPropagation()} role="dialog">
-            <div className="flex items-center justify-between p-5 border-b border-outline-variant">
+        <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/65 p-4 md:p-10 flex items-center justify-center" onClick={closeDialog}>
+          <section aria-label={dialogMode === "purchase" ? "สอบถามเพื่อสั่งซื้อ" : "ขอประเมินราคา"} aria-modal="true" className="my-auto max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto border border-outline-variant bg-surface-container-lowest shadow-2xl md:max-h-[calc(100vh-5rem)]" onClick={(event) => event.stopPropagation()} role="dialog">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-outline-variant bg-surface-container-lowest p-5">
               <div>
                 <p className="font-label-caps text-label-caps text-primary">KORN &amp; COINS</p>
                 <h2 className="font-headline-md text-headline-md text-on-surface mt-1">{dialogMode === "purchase" ? "สอบถามเพื่อสั่งซื้อ" : "ขอประเมินราคา"}</h2>
               </div>
-              <button aria-label="ปิดหน้าต่าง" className="text-on-surface-variant hover:text-primary" onClick={closeDialog} type="button">
+              <button aria-label="ปิดหน้าต่าง" className="-mr-2 flex h-11 w-11 items-center justify-center text-on-surface-variant hover:text-primary" onClick={closeDialog} type="button">
                 <Icon name="close" />
               </button>
             </div>

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { isAdminSessionValid, ADMIN_SESSION_COOKIE } from "../../../../../lib/admin-auth";
+import { verifyAdminSession, ADMIN_SESSION_COOKIE } from "../../../../../lib/admin-auth";
 import { deleteCatalogProduct } from "../../../../../lib/catalog-repository";
 
 export const runtime = "nodejs";
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const cookieStore = await cookies();
 
-  if (!isAdminSessionValid(cookieStore.get(ADMIN_SESSION_COOKIE)?.value)) {
+  if (!(await verifyAdminSession(cookieStore.get(ADMIN_SESSION_COOKIE)?.value))) {
     return NextResponse.json({ error: "ไม่ได้รับอนุญาต" }, { status: 401 });
   }
 
@@ -22,8 +22,11 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     }
 
     revalidatePath("/");
+    revalidatePath("/products");
     revalidatePath("/watches/rolex-submariner");
-    revalidatePath(`/products/${product.slug}`);
+    revalidatePath("/contact");
+    revalidatePath("/products/[slug]", "page");
+    revalidatePath(`/products/${encodeURIComponent(product.slug)}`);
     revalidatePath("/admin");
 
     return NextResponse.json({ product });

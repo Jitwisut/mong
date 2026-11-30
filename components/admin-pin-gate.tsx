@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "./icons";
 
@@ -14,9 +14,16 @@ export function AdminPinGate({ configured }: AdminPinGateProps) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRefreshing, startTransition] = useTransition();
+
+  const busy = isSubmitting || isRefreshing;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) {
+      return;
+    }
+
     setError("");
     setIsSubmitting(true);
 
@@ -33,13 +40,16 @@ export function AdminPinGate({ configured }: AdminPinGateProps) {
 
       if (!response.ok) {
         setError(message);
+        setIsSubmitting(false);
         return;
       }
 
-      router.refresh();
+      // คงสถานะกำลังโหลดไว้จนกว่า router.refresh() จะสลับไปหน้า Dashboard จริง
+      startTransition(() => {
+        router.refresh();
+      });
     } catch {
       setError("เชื่อมต่อระบบผู้ดูแลไม่สำเร็จ กรุณาลองใหม่");
-    } finally {
       setIsSubmitting(false);
     }
   };
@@ -67,10 +77,9 @@ export function AdminPinGate({ configured }: AdminPinGateProps) {
                   className="w-full border border-outline-variant bg-transparent px-4 py-3 text-center text-xl tracking-[0.45em] text-on-surface outline-none transition-colors focus:border-primary"
                   id="admin-pin"
                   inputMode="numeric"
-                  maxLength={12}
+                  maxLength={32}
                   name="pin"
-                  onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
-                  pattern="[0-9]+"
+                  onChange={(event) => setPin(event.target.value)}
                   placeholder="••••••"
                   required
                   type="password"
@@ -78,8 +87,8 @@ export function AdminPinGate({ configured }: AdminPinGateProps) {
                 />
               </div>
               {error ? <p className="border border-error/40 bg-error-container px-4 py-3 text-center font-body-md text-sm text-on-error-container" role="alert">{error}</p> : null}
-              <button className="flex w-full items-center justify-center gap-2 bg-primary px-5 py-3 font-label-caps text-label-caps text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container disabled:cursor-not-allowed disabled:opacity-50" disabled={isSubmitting || pin.length === 0} type="submit">
-                {isSubmitting ? "กำลังตรวจสอบ..." : "เข้าสู่พื้นที่ผู้ดูแล"}
+              <button className="flex w-full items-center justify-center gap-2 bg-primary px-5 py-3 font-label-caps text-label-caps text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || pin.length === 0} type="submit">
+                {busy ? "กำลังตรวจสอบ..." : "เข้าสู่พื้นที่ผู้ดูแล"}
                 <Icon name="arrow-right" size={16} />
               </button>
             </form>

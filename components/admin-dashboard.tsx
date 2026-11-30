@@ -3,13 +3,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { categoryLabels, type CatalogProduct, type ProductCategory } from "./catalog-data";
 import { DashboardActions } from "./dashboard-actions";
 import { Icon, type IconName } from "./icons";
-import { MobileDashboardMenu } from "./mobile-dashboard-menu";
+import { MobileDashboardMenu, type AdminSection } from "./mobile-dashboard-menu";
+import { shopContact } from "./site-data";
 import { UploadArea } from "./upload-area";
-import type { Inquiry, InquiryCounts } from "../lib/inquiry-repository";
+import type { Inquiry, InquiryCounts, InquiryStatus } from "../lib/inquiry-repository";
+
+const DRAFT_STORAGE_KEY = "korn-coins-draft";
 
 const inquiryKindLabels: Record<Inquiry["kind"], string> = {
   contact: "ติดต่อทั่วไป",
@@ -17,15 +20,27 @@ const inquiryKindLabels: Record<Inquiry["kind"], string> = {
   offer: "ขอประเมินราคา",
 };
 
-const sectionLabels = {
+const inquiryTopicLabels: Record<string, string> = {
+  buy: "สอบถามการซื้อ",
+  sell: "ต้องการขาย/ฝากขาย",
+  appraisal: "ขอประเมินราคา",
+  visit: "นัดหมายเข้าชมร้าน",
+  general: "สอบถามทั่วไป",
+};
+
+const inquiryStatusLabels: Record<InquiryStatus, string> = {
+  new: "ใหม่",
+  read: "อ่านแล้ว",
+  done: "ดำเนินการแล้ว",
+};
+
+const sectionLabels: Record<AdminSection, string> = {
   overview: "ภาพรวมผู้ดูแล",
   "add-item": "เพิ่มรายการใหม่",
   inventory: "รายการสินค้า",
   sales: "การขาย",
   settings: "ตั้งค่า",
-} as const;
-
-type AdminSection = keyof typeof sectionLabels;
+};
 
 const sectionDescriptions: Record<AdminSection, string> = {
   overview: "จัดการร้านค้าและตรวจสอบรายการจากพื้นที่เดียว",
@@ -43,6 +58,136 @@ const sidebarItems: Array<{ label: string; section: AdminSection; icon: IconName
   { label: "ตั้งค่า", section: "settings", icon: "settings" },
 ];
 
+const subcategoriesByCategory: Record<string, string[]> = {
+  ทองคำ: ["ทองคำแท่ง", "ทองรูปพรรณ", "ทองโบราณ"],
+  เหรียญ: ["เหรียญทอง", "เหรียญเงิน", "เหรียญที่ระลึก", "เหรียญเกรดดิ้ง NGC / PCGS"],
+  ธนบัตร: ["ธนบัตรที่ระลึก", "ธนบัตรเก่าหายาก", "ธนบัตรเลขสวย"],
+  พระเครื่อง: ["พระเนื้อผง", "พระเนื้อดิน", "พระเนื้อโลหะ", "เหรียญพระเกจิ"],
+  วัตถุมงคล: ["เครื่องราง", "พระบูชา", "วัตถุมงคลเลี่ยมทอง"],
+  เครื่องประดับ: ["เพชรและอัญมณี", "เครื่องประดับทองโบราณ", "เครื่องเงินโบราณ", "ของสะสมวินเทจ"],
+  นาฬิกา: ["นาฬิกาหรูบุรุษ", "นาฬิกาหรูสุภาพสตรี", "นาฬิกาวินเทจ"],
+};
+
+const defaultSubcategories = [
+  "ทองคำแท่ง",
+  "เหรียญทอง",
+  "เหรียญที่ระลึก",
+  "พระเนื้อผง",
+  "พระเนื้อโลหะ",
+  "เพชรและอัญมณี",
+  "นาฬิกาหรูบุรุษ",
+];
+
+interface AddItemDraft {
+  category: string;
+  subcategory: string;
+  title: string;
+  slug: string;
+  shortDescription: string;
+  year: string;
+  material: string;
+  condition: string;
+  description: string;
+  listingType: "fixed" | "auction";
+  price: string;
+  image: string;
+  galleryOne: string;
+  galleryTwo: string;
+  savedAt: string;
+}
+
+const emptyDraft: AddItemDraft = {
+  category: "",
+  subcategory: "",
+  title: "",
+  slug: "",
+  shortDescription: "",
+  year: "",
+  material: "",
+  condition: "",
+  description: "",
+  listingType: "fixed",
+  price: "",
+  image: "",
+  galleryOne: "",
+  galleryTwo: "",
+  savedAt: "",
+};
+
+function readStoredDraft(): AddItemDraft | null {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) {
+      return null;
+    }
+
+    const data = parsed as Record<string, unknown>;
+    const str = (key: string) => (typeof data[key] === "string" ? data[key] : "");
+    const listingType = data.listingType === "auction" ? "auction" : "fixed";
+    const safeUrl = (val: string) => (val.startsWith("/images/") || val.startsWith("/api/images/") ? val : "");
+
+    const restored: AddItemDraft = {
+      category: str("category"),
+      subcategory: str("subcategory"),
+      title: str("title"),
+      slug: str("slug"),
+      shortDescription: str("shortDescription"),
+      year: str("year"),
+      material: str("material"),
+      condition: str("condition"),
+      description: str("description"),
+      listingType,
+      price: str("price"),
+      image: safeUrl(str("image")),
+      galleryOne: safeUrl(str("galleryOne")),
+      galleryTwo: safeUrl(str("galleryTwo")),
+      savedAt: str("savedAt"),
+    };
+
+    const hasAnyContent = Boolean(
+      restored.category ||
+      restored.title ||
+      restored.slug ||
+      restored.shortDescription ||
+      restored.description ||
+      restored.price ||
+      restored.image ||
+      restored.galleryOne ||
+      restored.galleryTwo,
+    );
+
+    return hasAnyContent ? restored : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearStoredDraft() {
+  try {
+    window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    /* ข้ามหากเบราว์เซอร์บล็อก storage */
+  }
+}
+
+function formatThaiTimestamp(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+
+  return date.toLocaleString("th-TH", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Asia/Bangkok",
+  });
+}
+
 function isAdminSection(value: string): value is AdminSection {
   return value in sectionLabels;
 }
@@ -56,8 +201,17 @@ interface AdminDashboardProps {
 
 export function AdminDashboard({ products, databaseConfigured, inquiries, inquiryCounts }: AdminDashboardProps) {
   const [activeSection, setActiveSection] = useState<AdminSection>("overview");
+  const [catalogItems, setCatalogItems] = useState<CatalogProduct[]>(products);
+  const [isSubmittingItem, setIsSubmittingItem] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [inventoryNotice, setInventoryNotice] = useState<string | null>(null);
   const addItemFormRef = useRef<HTMLFormElement>(null);
+  const saveDraftHandlerRef = useRef<(() => { ok: boolean; message: string }) | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    setCatalogItems(products);
+  }, [products]);
 
   useEffect(() => {
     const syncSectionFromHash = () => {
@@ -72,17 +226,38 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
     return () => window.removeEventListener("hashchange", syncSectionFromHash);
   }, []);
 
-  const selectSection = (section: AdminSection) => {
+  const selectSection = useCallback((section: AdminSection) => {
     setActiveSection(section);
-  };
+    if (section !== "inventory") {
+      setInventoryNotice(null);
+    }
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `#${section}`);
+    }
+  }, []);
 
   const submitAddItem = () => {
     addItemFormRef.current?.requestSubmit();
   };
 
-  const handleProductCreated = () => {
+  const handleSaveDraft = () => {
+    if (saveDraftHandlerRef.current) {
+      return saveDraftHandlerRef.current();
+    }
+
+    return { ok: false, message: "ไม่พบฟอร์มสำหรับบันทึกร่าง" };
+  };
+
+  const handleProductCreated = (product: CatalogProduct) => {
+    setCatalogItems((current) => [product, ...current.filter((item) => item.id !== product.id)]);
+    setInventoryNotice(`เพิ่ม "${product.name}" เข้าสู่แคตตาล็อกเรียบร้อยแล้ว`);
     setActiveSection("inventory");
     window.history.replaceState(null, "", "#inventory");
+    router.refresh();
+  };
+
+  const handleProductDeleted = (deletedId: string) => {
+    setCatalogItems((current) => current.filter((item) => item.id !== deletedId));
     router.refresh();
   };
 
@@ -98,20 +273,20 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
             const isActive = activeSection === item.section;
 
             return (
-              <Link
+              <button
                 key={item.section}
                 aria-current={isActive ? "page" : undefined}
-                className={`group flex items-center gap-3 border-l-2 py-2.5 pl-4 pr-3 font-body-md text-body-md transition-colors ${
+                className={`group flex w-full items-center gap-3 border-l-2 py-2.5 pl-4 pr-3 text-left font-body-md text-body-md transition-colors ${
                   isActive
                     ? "border-primary bg-surface-container text-primary font-semibold"
                     : "border-transparent text-on-surface-variant hover:border-outline-variant hover:bg-surface-container hover:text-primary"
                 }`}
-                href={`/admin#${item.section}`}
                 onClick={() => selectSection(item.section)}
+                type="button"
               >
                 <Icon name={item.icon} className={isActive ? "text-primary" : "transition-colors group-hover:text-primary"} size={20} />
                 {item.label}
-              </Link>
+              </button>
             );
           })}
         </nav>
@@ -128,20 +303,41 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
         </div>
       </aside>
 
-      <MobileDashboardMenu />
+      <MobileDashboardMenu activeSection={activeSection} onSelectSection={selectSection} />
 
       <main className="flex min-h-0 flex-1 flex-col bg-background">
         <DashboardActions
+          databaseConfigured={databaseConfigured}
           description={sectionDescriptions[activeSection]}
+          isSubmitting={isSubmittingItem}
+          isUploading={isUploadingImage}
+          onAddNew={() => selectSection("add-item")}
           onPublish={activeSection === "add-item" ? submitAddItem : undefined}
+          onSaveDraft={activeSection === "add-item" ? handleSaveDraft : undefined}
           showListingActions={activeSection === "add-item"}
           title={sectionLabels[activeSection]}
         />
         <div className="flex-1 overflow-y-auto p-gutter md:p-margin-desktop">
           <div className="mx-auto max-w-5xl pb-stack-xl">
-            {activeSection === "overview" ? <AdminOverview onSelect={selectSection} products={products} databaseConfigured={databaseConfigured} /> : null}
-            {activeSection === "add-item" ? <AdminAddItemPanel formRef={addItemFormRef} onCreated={handleProductCreated} /> : null}
-            {activeSection === "inventory" ? <AdminInventory products={products} onDeleted={() => router.refresh()} /> : null}
+            {activeSection === "overview" ? <AdminOverview onSelect={selectSection} products={catalogItems} databaseConfigured={databaseConfigured} /> : null}
+            {activeSection === "add-item" ? (
+              <AdminAddItemPanel
+                databaseConfigured={databaseConfigured}
+                formRef={addItemFormRef}
+                onCreated={handleProductCreated}
+                onSubmittingChange={setIsSubmittingItem}
+                onUploadingChange={setIsUploadingImage}
+                saveDraftRef={saveDraftHandlerRef}
+              />
+            ) : null}
+            {activeSection === "inventory" ? (
+              <AdminInventory
+                databaseConfigured={databaseConfigured}
+                initialNotice={inventoryNotice}
+                onDeleted={handleProductDeleted}
+                products={catalogItems}
+              />
+            ) : null}
             {activeSection === "sales" ? <AdminSales counts={inquiryCounts} databaseConfigured={databaseConfigured} inquiries={inquiries} /> : null}
             {activeSection === "settings" ? <AdminSettings /> : null}
           </div>
@@ -230,26 +426,114 @@ function AdminStat({ icon, label, value, detail }: { icon: IconName; label: stri
 }
 
 function AdminAddItemPanel({
+  databaseConfigured,
   formRef,
   onCreated,
+  onSubmittingChange,
+  onUploadingChange,
+  saveDraftRef,
 }: {
+  databaseConfigured: boolean;
   formRef: RefObject<HTMLFormElement | null>;
-  onCreated: () => void;
+  onCreated: (product: CatalogProduct) => void;
+  onSubmittingChange: (submitting: boolean) => void;
+  onUploadingChange: (uploading: boolean) => void;
+  saveDraftRef: RefObject<(() => { ok: boolean; message: string }) | null>;
 }) {
+  const [draft, setDraft] = useState<AddItemDraft>(emptyDraft);
+  const [restoredFromTime, setRestoredFromTime] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadingSlots, setUploadingSlots] = useState<{ image: boolean; galleryOne: boolean; galleryTwo: boolean }>({
+    image: false,
+    galleryOne: false,
+    galleryTwo: false,
+  });
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
-  // form.reset() ล้างได้แค่ช่องใน DOM ส่วนรูปที่อัปโหลดแล้วเก็บอยู่ใน state ของ UploadArea
-  // ถ้าไม่รีเซ็ตด้วย สินค้าชิ้นถัดไปจะติดรูปของชิ้นก่อนหน้าไปเงียบๆ
-  const [uploadResetKey, setUploadResetKey] = useState(0);
+
+  const isUploading = uploadingSlots.image || uploadingSlots.galleryOne || uploadingSlots.galleryTwo;
+
+  useEffect(() => {
+    onUploadingChange(isUploading);
+    return () => onUploadingChange(false);
+  }, [isUploading, onUploadingChange]);
+
+  useEffect(() => {
+    onSubmittingChange(isSubmitting);
+    return () => onSubmittingChange(false);
+  }, [isSubmitting, onSubmittingChange]);
+
+  // กู้คืนข้อมูลร่างจาก localStorage เมื่อเปิดหน้าเพิ่มรายการใหม่
+  useEffect(() => {
+    const stored = readStoredDraft();
+    if (stored) {
+      setDraft(stored);
+      setRestoredFromTime(stored.savedAt ? formatThaiTimestamp(stored.savedAt) : "ก่อนหน้านี้");
+    }
+  }, []);
+
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+
+  useEffect(() => {
+    saveDraftRef.current = () => {
+      try {
+        const snapshot: AddItemDraft = { ...draftRef.current, savedAt: new Date().toISOString() };
+        window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(snapshot));
+        setRestoredFromTime(formatThaiTimestamp(snapshot.savedAt));
+        return { ok: true, message: "บันทึกร่างเรียบร้อยแล้ว — ข้อมูลจะถูกกู้คืนเมื่อกลับมาหน้านี้" };
+      } catch {
+        return { ok: false, message: "บันทึกร่างไม่สำเร็จ เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล" };
+      }
+    };
+
+    return () => {
+      saveDraftRef.current = null;
+    };
+  }, [saveDraftRef]);
+
+  const updateField = <K extends keyof AddItemDraft>(key: K, value: AddItemDraft[K]) => {
+    setDraft((current) => {
+      if (key === "category") {
+        const nextCategory = String(value);
+        const allowedSubs = subcategoriesByCategory[nextCategory] ?? defaultSubcategories;
+        const nextSub = allowedSubs.includes(current.subcategory) ? current.subcategory : "";
+        return { ...current, category: nextCategory, subcategory: nextSub };
+      }
+      return { ...current, [key]: value };
+    });
+  };
+
+  const resetDraft = () => {
+    clearStoredDraft();
+    setDraft(emptyDraft);
+    setRestoredFromTime(null);
+    setFeedback(null);
+  };
+
+  const subcategoryOptions = subcategoriesByCategory[draft.category] ?? defaultSubcategories;
 
   const submitProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    if (isSubmitting) {
+      return;
+    }
+
+    if (!databaseConfigured) {
+      setFeedback({ tone: "error", message: "ยังไม่ได้ตั้งค่า DATABASE_URL จึงไม่สามารถบันทึกสินค้าได้" });
+      return;
+    }
+
+    if (isUploading) {
+      setFeedback({ tone: "error", message: "กรุณารอให้การอัปโหลดรูปภาพเสร็จสิ้นก่อนบันทึก" });
+      return;
+    }
+
     setIsSubmitting(true);
     setFeedback(null);
 
-    // React ตั้ง event.currentTarget เป็น null หลัง handler จบ จึงต้องเก็บฟอร์มไว้ก่อน await
-    const form = event.currentTarget;
-    const formData = new FormData(form);
     const categoryMap: Record<string, ProductCategory> = {
       ทองคำ: "gold",
       เหรียญ: "coins",
@@ -259,20 +543,19 @@ function AdminAddItemPanel({
       เครื่องประดับ: "jewelry",
       นาฬิกา: "watches",
     };
-    const categoryLabel = String(formData.get("category") ?? "");
-    const name = String(formData.get("title") ?? "").trim();
-    const description = String(formData.get("description") ?? "").trim();
+
+    const categoryLabel = draft.category.trim();
+    const name = draft.title.trim();
+    const description = draft.description.trim();
     const category = categoryMap[categoryLabel] ?? categoryLabel;
-    // ก่อนหน้านี้สองช่องนี้ถูกกรอกแล้วทิ้งไปเงียบๆ เพราะไม่เคยถูกส่งไปกับคำขอ
-    const subcategory = String(formData.get("subcategory") ?? "").trim();
-    const listingType = String(formData.get("listing_type") ?? "").trim();
-    const rawPrice = String(formData.get("price") ?? "").trim();
+    const subcategory = draft.subcategory.trim();
+    const rawPrice = draft.price.trim();
     const priceNumber = Number(rawPrice);
     const price = rawPrice && Number.isFinite(priceNumber) && priceNumber > 0
       ? `฿${new Intl.NumberFormat("th-TH").format(priceNumber)}`
       : "สอบถามราคา";
-    const image = String(formData.get("image") ?? "").trim();
-    const gallery = [image, String(formData.get("galleryOne") ?? "").trim(), String(formData.get("galleryTwo") ?? "").trim()]
+    const image = draft.image.trim();
+    const gallery = [image, draft.galleryOne.trim(), draft.galleryTwo.trim()]
       .filter(Boolean)
       .map((src, index) => ({ id: index, src, alt: name }));
 
@@ -287,18 +570,18 @@ function AdminAddItemPanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          slug: String(formData.get("slug") ?? "").trim(),
+          slug: draft.slug.trim(),
           category,
           name,
           eyebrow: [categoryLabel, subcategory].filter(Boolean).join(" · "),
-          shortDescription: String(formData.get("shortDescription") ?? "").trim(),
+          shortDescription: draft.shortDescription.trim(),
           description,
           image,
           gallery,
-          year: String(formData.get("year") ?? "").trim(),
-          material: String(formData.get("material") ?? "").trim(),
-          condition: String(formData.get("condition") ?? "").trim(),
-          status: listingType === "auction" ? "เปิดประมูล" : "ราคาคงที่",
+          year: draft.year.trim(),
+          material: draft.material.trim(),
+          condition: draft.condition.trim(),
+          status: draft.listingType === "auction" ? "เปิดประมูล" : "ราคาคงที่",
           price,
         }),
       });
@@ -312,10 +595,12 @@ function AdminAddItemPanel({
         return;
       }
 
-      setFeedback({ tone: "success", message: "เพิ่มสินค้าเข้าสู่ PostgreSQL แล้ว" });
-      form.reset();
-      setUploadResetKey((key) => key + 1);
-      onCreated();
+      clearStoredDraft();
+      setDraft(emptyDraft);
+      setRestoredFromTime(null);
+      if (typeof result === "object" && result !== null && "product" in result) {
+        onCreated((result as { product: CatalogProduct }).product);
+      }
     } catch {
       setFeedback({ tone: "error", message: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่" });
     } finally {
@@ -330,32 +615,96 @@ function AdminAddItemPanel({
         <h2 className="mt-2 font-headline-lg text-headline-lg text-on-surface">เพิ่มข้อมูลของสะสม</h2>
         <p className="mt-2 max-w-2xl font-body-md leading-7 text-on-surface-variant">กรอกข้อมูลและเตรียมรูปภาพ จากนั้นกดเผยแพร่เพื่อบันทึกสินค้าเข้าสู่ PostgreSQL</p>
       </div>
+
+      {!databaseConfigured ? (
+        <p className="border-l-2 border-error px-4 py-3 font-body-md text-sm leading-6 text-on-surface-variant" role="alert">
+          ยังไม่ได้ตั้งค่า <code>DATABASE_URL</code> ระบบจึงยังอัปโหลดรูปและบันทึกสินค้าใหม่ไม่ได้
+        </p>
+      ) : null}
+
+      {restoredFromTime ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-primary/40 bg-primary/10 px-4 py-3" role="status">
+          <p className="font-body-md text-sm text-on-surface">
+            กำลังใช้งานข้อมูลร่างที่บันทึกไว้เมื่อ <span className="font-semibold text-primary">{restoredFromTime}</span>
+          </p>
+          <button
+            className="inline-flex min-h-10 items-center border border-outline px-3 py-1 font-label-caps text-label-caps text-on-surface transition-colors hover:border-error hover:text-error"
+            onClick={resetDraft}
+            type="button"
+          >
+            ล้างร่าง
+          </button>
+        </div>
+      ) : null}
+
       <form ref={formRef} className="space-y-stack-xl" onSubmit={submitProduct}>
         <FormSection icon="category" title="01. การจัดหมวดหมู่">
           <div className="grid grid-cols-1 gap-gutter pt-stack-sm md:grid-cols-2">
-            <SelectField id="category" label="หมวดหมู่หลัก" placeholder="เลือกหมวดหมู่..." options={["ทองคำ", "เหรียญ", "ธนบัตร", "พระเครื่อง", "วัตถุมงคล", "เครื่องประดับ", "นาฬิกา"]} required />
-            <SelectField id="subcategory" label="หมวดหมู่ย่อย" placeholder="เลือกหมวดหมู่ย่อย..." options={["เหรียญทอง", "เหรียญที่ระลึก", "พระเนื้อผง", "พระเนื้อโลหะ"]} />
+            <SelectField
+              id="category"
+              label="หมวดหมู่หลัก"
+              onChange={(value) => updateField("category", value)}
+              options={["ทองคำ", "เหรียญ", "ธนบัตร", "พระเครื่อง", "วัตถุมงคล", "เครื่องประดับ", "นาฬิกา"]}
+              placeholder="เลือกหมวดหมู่..."
+              required
+              value={draft.category}
+            />
+            <SelectField
+              id="subcategory"
+              label="หมวดหมู่ย่อย"
+              onChange={(value) => updateField("subcategory", value)}
+              options={subcategoryOptions}
+              placeholder="เลือกหมวดหมู่ย่อย..."
+              value={draft.subcategory}
+            />
           </div>
         </FormSection>
 
         <FormSection icon="images" title="02. รูปภาพสินค้า" aside="ภาพหลักจำเป็นต้องมี">
-          <div className="grid h-[400px] grid-cols-3 gap-4 pt-stack-sm">
-            <UploadArea key={`image-${uploadResetKey}`} className="col-span-2 row-span-2" icon="image-plus" label="อัปโหลดภาพหลัก" detail="JPEG, PNG หรือ WebP" large name="image" />
-            <UploadArea key={`gallery-one-${uploadResetKey}`} label="ภาพรายละเอียด" name="galleryOne" />
-            <UploadArea key={`gallery-two-${uploadResetKey}`} label="ภาพประกอบ" name="galleryTwo" />
+          <div className="grid grid-cols-2 gap-4 pt-stack-sm sm:h-[400px] sm:grid-cols-3">
+            <UploadArea
+              className="col-span-2 min-h-[220px] sm:row-span-2 sm:min-h-0"
+              detail="JPEG, PNG หรือ WebP"
+              disabled={!databaseConfigured}
+              icon="image-plus"
+              label="อัปโหลดภาพหลัก"
+              large
+              name="image"
+              onChange={(url) => updateField("image", url)}
+              onUploadingChange={(uploading) => setUploadingSlots((prev) => ({ ...prev, image: uploading }))}
+              value={draft.image}
+            />
+            <UploadArea
+              className="min-h-[140px] sm:min-h-0"
+              disabled={!databaseConfigured}
+              label="ภาพรายละเอียด"
+              name="galleryOne"
+              onChange={(url) => updateField("galleryOne", url)}
+              onUploadingChange={(uploading) => setUploadingSlots((prev) => ({ ...prev, galleryOne: uploading }))}
+              value={draft.galleryOne}
+            />
+            <UploadArea
+              className="min-h-[140px] sm:min-h-0"
+              disabled={!databaseConfigured}
+              label="ภาพประกอบ"
+              name="galleryTwo"
+              onChange={(url) => updateField("galleryTwo", url)}
+              onUploadingChange={(uploading) => setUploadingSlots((prev) => ({ ...prev, galleryTwo: uploading }))}
+              value={draft.galleryTwo}
+            />
           </div>
           <p className="mt-stack-md font-body-md text-sm leading-6 text-on-surface-variant">กดที่กรอบเพื่อเลือกไฟล์จากเครื่อง ระบบจะย่อขนาดภาพให้อัตโนมัติแล้วอัปโหลดทันที รอจนขึ้นว่า &ldquo;อัปโหลดแล้ว&rdquo; ก่อนกดบันทึก</p>
         </FormSection>
 
         <FormSection icon="info" title="03. รายละเอียดวัตถุสะสม">
           <div className="space-y-stack-md pt-stack-sm">
-            <TextField id="title" label="ชื่อรายการ" placeholder="เช่น เหรียญทองคำรุ่นหายาก" large required />
-            <TextField id="slug" label="Slug สำหรับ URL" placeholder="เช่น phra-somdej-รุ่นพิเศษ" required />
-            <TextField id="shortDescription" label="คำอธิบายสั้น" placeholder="ข้อความสั้นสำหรับการ์ดสินค้า" />
+            <TextField id="title" label="ชื่อรายการ" large onChange={(value) => updateField("title", value)} placeholder="เช่น เหรียญทองคำรุ่นหายาก" required value={draft.title} />
+            <TextField id="slug" label="Slug สำหรับ URL" onChange={(value) => updateField("slug", value)} placeholder="เช่น phra-somdej-รุ่นพิเศษ" required value={draft.slug} />
+            <TextField id="shortDescription" label="คำอธิบายสั้น" onChange={(value) => updateField("shortDescription", value)} placeholder="ข้อความสั้นสำหรับการ์ดสินค้า" value={draft.shortDescription} />
             <div className="grid grid-cols-1 gap-gutter md:grid-cols-3">
-              <TextField id="year" label="ยุค / ปี" placeholder="เช่น พ.ศ. 2500" />
-              <TextField id="material" label="วัสดุหลัก" placeholder="เช่น ทองคำ 96.5%" />
-              <SelectField id="condition" label="สภาพสินค้า" placeholder="เลือกสภาพสินค้า..." options={["ใหม่ / ไม่ผ่านการใช้งาน", "ดีเยี่ยม", "ดีตามอายุ", "ต้องบูรณะ"]} />
+              <TextField id="year" label="ยุค / ปี" onChange={(value) => updateField("year", value)} placeholder="เช่น พ.ศ. 2500" value={draft.year} />
+              <TextField id="material" label="วัสดุหลัก" onChange={(value) => updateField("material", value)} placeholder="เช่น ทองคำ 96.5%" value={draft.material} />
+              <SelectField id="condition" label="สภาพสินค้า" onChange={(value) => updateField("condition", value)} options={["ใหม่ / ไม่ผ่านการใช้งาน", "ดีเยี่ยม", "ดีตามอายุ", "ต้องบูรณะ"]} placeholder="เลือกสภาพสินค้า..." value={draft.condition} />
             </div>
           </div>
         </FormSection>
@@ -363,40 +712,98 @@ function AdminAddItemPanel({
         <FormSection icon="history" title="04. ที่มาและประวัติ">
           <div className="relative pt-stack-sm">
             <label className="absolute left-0 top-0 font-label-caps text-label-caps text-on-surface-variant" htmlFor="description">รายละเอียดและเรื่องราวของชิ้นงาน</label>
-            <textarea className="mt-6 w-full resize-y border border-outline-variant bg-transparent p-4 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-0" id="description" name="description" placeholder="เล่าที่มา ประวัติการครอบครอง และจุดเด่นของชิ้นงาน เพื่อช่วยให้นักสะสมตัดสินใจได้อย่างมั่นใจ" rows={6} />
+            <textarea
+              className="mt-6 w-full resize-y border border-outline-variant bg-transparent p-4 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-0"
+              id="description"
+              name="description"
+              onChange={(event) => updateField("description", event.target.value)}
+              placeholder="เล่าที่มา ประวัติการครอบครอง และจุดเด่นของชิ้นงาน เพื่อช่วยให้นักสะสมตัดสินใจได้อย่างมั่นใจ"
+              rows={6}
+              value={draft.description}
+            />
           </div>
         </FormSection>
 
         <FormSection icon="landmark" title="05. รูปแบบการขาย">
           <div className="grid grid-cols-1 gap-gutter pt-stack-sm md:grid-cols-2">
-            <ListingType value="fixed" title="ราคาคงที่" icon="tag" description="กำหนดราคาที่ชัดเจน เหมาะสำหรับชิ้นงานที่มีมูลค่าอ้างอิง" defaultChecked />
-            <ListingType value="auction" title="เปิดประมูล" icon="gavel" description="ให้ตลาดเป็นผู้กำหนดราคา พร้อมนัดหมายรอบประมูล" />
+            <ListingType
+              checked={draft.listingType === "fixed"}
+              description="กำหนดราคาที่ชัดเจน เหมาะสำหรับชิ้นงานที่มีมูลค่าอ้างอิง"
+              icon="tag"
+              onChange={() => updateField("listingType", "fixed")}
+              title="ราคาคงที่"
+              value="fixed"
+            />
+            <ListingType
+              checked={draft.listingType === "auction"}
+              description="ให้ตลาดเป็นผู้กำหนดราคา พร้อมนัดหมายรอบประมูล"
+              icon="gavel"
+              onChange={() => updateField("listingType", "auction")}
+              title="เปิดประมูล"
+              value="auction"
+            />
           </div>
           <div className="mt-stack-md grid grid-cols-1 gap-gutter md:grid-cols-2">
             <div className="relative pt-6">
               <label className="absolute left-0 top-0 font-label-caps text-label-caps text-on-surface-variant" htmlFor="price">ราคาประเมิน / ราคาที่ต้องการ (บาท)</label>
               <div className="relative flex items-center border-b border-outline-variant focus-within:border-primary">
                 <span aria-hidden="true" className="shrink-0 font-headline-lg text-headline-lg text-on-surface-variant">฿</span>
-                <input className="admin-price-input w-full border-0 bg-transparent py-2 pl-3 font-headline-lg text-headline-lg text-on-surface focus:border-0 focus:ring-0" id="price" name="price" placeholder="0.00" min="0" step="0.01" type="number" />
+                <input
+                  className="admin-price-input w-full border-0 bg-transparent py-2 pl-3 font-headline-lg text-headline-lg text-on-surface focus:border-0 focus:ring-0"
+                  id="price"
+                  min="0"
+                  name="price"
+                  onChange={(event) => updateField("price", event.target.value)}
+                  placeholder="0.00"
+                  step="0.01"
+                  type="number"
+                  value={draft.price}
+                />
               </div>
             </div>
           </div>
         </FormSection>
 
         {feedback ? <p className={`border-l-2 px-4 py-3 font-body-md text-sm ${feedback.tone === "success" ? "border-primary text-primary" : "border-error text-error"}`} role="status">{feedback.message}</p> : null}
-        <button className="inline-flex items-center gap-2 bg-primary px-6 py-3 font-label-caps text-label-caps text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container disabled:cursor-wait disabled:opacity-60" disabled={isSubmitting} type="submit">
-          {isSubmitting ? "กำลังบันทึก..." : "บันทึกสินค้า"} <Icon name="arrow-right" size={16} />
+        <button
+          className="inline-flex min-h-11 items-center gap-2 bg-primary px-6 py-3 font-label-caps text-label-caps text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={isSubmitting || isUploading || !databaseConfigured}
+          type="submit"
+        >
+          {isSubmitting ? "กำลังบันทึก..." : isUploading ? "กำลังอัปโหลดรูป..." : "บันทึกสินค้า"} <Icon name="arrow-right" size={16} />
         </button>
       </form>
     </section>
   );
 }
 
-function AdminInventory({ products, onDeleted }: { products: CatalogProduct[]; onDeleted: () => void }) {
+function AdminInventory({
+  products,
+  databaseConfigured,
+  initialNotice,
+  onDeleted,
+}: {
+  products: CatalogProduct[];
+  databaseConfigured: boolean;
+  initialNotice: string | null;
+  onDeleted: (deletedId: string) => void;
+}) {
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(
+    initialNotice ? { tone: "success", message: initialNotice } : null,
+  );
+
+  useEffect(() => {
+    if (initialNotice) {
+      setFeedback({ tone: "success", message: initialNotice });
+    }
+  }, [initialNotice]);
 
   const deleteProduct = async (product: CatalogProduct) => {
+    if (!databaseConfigured) {
+      return;
+    }
+
     if (!window.confirm(`ลบ "${product.name}" ออกจากแคตตาล็อกถาวรหรือไม่? การลบนี้ย้อนกลับไม่ได้`)) {
       return;
     }
@@ -417,7 +824,7 @@ function AdminInventory({ products, onDeleted }: { products: CatalogProduct[]; o
       }
 
       setFeedback({ tone: "success", message: `ลบ "${product.name}" แล้ว` });
-      onDeleted();
+      onDeleted(product.id);
     } catch {
       setFeedback({ tone: "error", message: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่" });
     } finally {
@@ -432,7 +839,15 @@ function AdminInventory({ products, onDeleted }: { products: CatalogProduct[]; o
         <h2 className="mt-2 font-display-lg text-display-lg-mobile text-on-surface md:text-display-lg">รายการสินค้าปัจจุบัน</h2>
         <p className="mt-3 max-w-2xl font-body-lg text-body-lg leading-7 text-on-surface-variant">ตรวจสอบรายการที่แสดงอยู่ในหน้าร้าน กดชื่อสินค้าเพื่อดูหน้ารายละเอียดสาธารณะ หรือกดลบเพื่อเอาออกจากแคตตาล็อก</p>
       </div>
+
+      {!databaseConfigured ? (
+        <p className="border-l-2 border-error px-4 py-3 font-body-md text-sm leading-6 text-on-surface-variant" role="alert">
+          ยังไม่ได้ตั้งค่า <code>DATABASE_URL</code> รายการด้านล่างเป็นข้อมูลตัวอย่างในโค้ด จึงยังไม่สามารถลบรายการได้
+        </p>
+      ) : null}
+
       {feedback ? <p className={`border-l-2 px-4 py-3 font-body-md text-sm ${feedback.tone === "success" ? "border-primary text-primary" : "border-error text-error"}`} role="status">{feedback.message}</p> : null}
+
       <div className="overflow-x-auto border border-outline-variant bg-surface-container-lowest">
         <table className="min-w-full text-left">
           <thead className="border-b border-outline-variant bg-surface-container-low">
@@ -456,9 +871,10 @@ function AdminInventory({ products, onDeleted }: { products: CatalogProduct[]; o
                 <td className="whitespace-nowrap px-5 py-4 text-right font-body-md font-semibold text-primary">{product.price}</td>
                 <td className="whitespace-nowrap px-5 py-4 text-right">
                   <button
-                    className="inline-flex min-h-11 items-center gap-2 border border-outline-variant px-3 py-2 font-label-caps text-label-caps text-on-surface-variant transition-colors hover:border-error hover:text-error disabled:cursor-wait disabled:opacity-60"
-                    disabled={pendingId === product.id}
+                    className="inline-flex min-h-11 items-center gap-2 border border-outline-variant px-3 py-2 font-label-caps text-label-caps text-on-surface-variant transition-colors hover:border-error hover:text-error disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={!databaseConfigured || pendingId === product.id}
                     onClick={() => deleteProduct(product)}
+                    title={!databaseConfigured ? "ต้องตั้งค่า DATABASE_URL ก่อนจึงจะลบได้" : undefined}
                     type="button"
                   >
                     <Icon name="close" size={16} />
@@ -475,14 +891,89 @@ function AdminInventory({ products, onDeleted }: { products: CatalogProduct[]; o
 }
 
 function AdminSales({
-  counts,
-  inquiries,
+  counts: initialCounts,
+  inquiries: initialInquiries,
   databaseConfigured,
 }: {
   counts: InquiryCounts;
   inquiries: Inquiry[];
   databaseConfigured: boolean;
 }) {
+  const [rows, setRows] = useState<Inquiry[]>(initialInquiries);
+  const [counts, setCounts] = useState<InquiryCounts>(initialCounts);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+
+  useEffect(() => {
+    setRows(initialInquiries);
+    setCounts(initialCounts);
+  }, [initialInquiries, initialCounts]);
+
+  const updateStatus = async (inquiryId: string, nextStatus: InquiryStatus) => {
+    setUpdatingId(inquiryId);
+    setFeedback(null);
+
+    try {
+      const response = await fetch(`/api/admin/inquiries/${encodeURIComponent(inquiryId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const result: unknown = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
+          ? result.error
+          : "อัปเดตสถานะไม่สำเร็จ";
+        setFeedback({ tone: "error", message });
+        return;
+      }
+
+      const data = result as { inquiry: Inquiry; counts: InquiryCounts };
+      setRows((current) => current.map((item) => (item.id === inquiryId ? data.inquiry : item)));
+      setCounts(data.counts);
+      setFeedback({ tone: "success", message: `อัปเดตสถานะเป็น "${inquiryStatusLabels[nextStatus]}" แล้ว` });
+    } catch {
+      setFeedback({ tone: "error", message: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่" });
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const loadMore = async () => {
+    if (loadingMore) {
+      return;
+    }
+
+    setLoadingMore(true);
+    setFeedback(null);
+
+    try {
+      const response = await fetch(`/api/admin/inquiries?limit=25&offset=${rows.length}`);
+      const result: unknown = await response.json().catch(() => null);
+
+      if (!response.ok || typeof result !== "object" || result === null || !("inquiries" in result)) {
+        setFeedback({ tone: "error", message: "โหลดข้อความเพิ่มเติมไม่สำเร็จ" });
+        return;
+      }
+
+      const data = result as { inquiries: Inquiry[]; counts: InquiryCounts };
+      setRows((current) => {
+        const existingIds = new Set(current.map((item) => item.id));
+        const additions = data.inquiries.filter((item) => !existingIds.has(item.id));
+        return [...current, ...additions];
+      });
+      setCounts(data.counts);
+    } catch {
+      setFeedback({ tone: "error", message: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่" });
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const hasMore = rows.length < counts.total;
+
   return (
     <section className="space-y-stack-lg" id="sales">
       <div>
@@ -502,44 +993,88 @@ function AdminSales({
         </p>
       ) : null}
 
+      {feedback ? (
+        <p className={`border-l-2 px-4 py-3 font-body-md text-sm ${feedback.tone === "success" ? "border-primary text-primary" : "border-error text-error"}`} role="status">
+          {feedback.message}
+        </p>
+      ) : null}
+
       <div className="overflow-x-auto border border-outline-variant bg-surface-container-lowest">
         <table className="min-w-full text-left">
           <thead className="border-b border-outline-variant bg-surface-container-low">
             <tr className="font-label-caps text-label-caps tracking-widest text-on-surface-variant">
               <th className="px-5 py-4">ผู้ติดต่อ</th>
-              <th className="px-5 py-4">ประเภท</th>
+              <th className="px-5 py-4">ประเภท / หัวข้อ</th>
               <th className="px-5 py-4">รายการที่สนใจ</th>
+              <th className="px-5 py-4">สถานะ</th>
               <th className="whitespace-nowrap px-5 py-4 text-right">เมื่อ</th>
             </tr>
           </thead>
           <tbody>
-            {inquiries.length === 0 ? (
+            {rows.length === 0 ? (
               <tr>
-                <td className="px-5 py-8 text-center font-body-md text-on-surface-variant" colSpan={4}>ยังไม่มีข้อความจากลูกค้า</td>
+                <td className="px-5 py-8 text-center font-body-md text-on-surface-variant" colSpan={5}>ยังไม่มีข้อความจากลูกค้า</td>
               </tr>
-            ) : inquiries.map((inquiry) => (
-              <tr className="border-b border-outline-variant/70 last:border-0" key={inquiry.id}>
-                <td className="px-5 py-4">
-                  <p className="font-body-md font-semibold text-on-surface">{inquiry.name}</p>
-                  <p className="mt-1 text-sm text-on-surface-variant">
-                    {[inquiry.phone, inquiry.email].filter(Boolean).join(" · ") || "ไม่ได้ระบุช่องทางติดต่อ"}
-                  </p>
-                  {inquiry.message ? <p className="mt-2 max-w-md text-sm text-on-surface-variant">{inquiry.message}</p> : null}
-                </td>
-                <td className="whitespace-nowrap px-5 py-4 font-body-md text-sm text-on-surface-variant">{inquiryKindLabels[inquiry.kind]}</td>
-                <td className="px-5 py-4 font-body-md text-sm text-on-surface-variant">
-                  {inquiry.productSlug
-                    ? <Link className="text-primary hover:underline" href={`/products/${inquiry.productSlug}`}>{inquiry.productName}</Link>
-                    : inquiry.productName || "—"}
-                </td>
-                <td className="whitespace-nowrap px-5 py-4 text-right font-body-md text-sm text-on-surface-variant">
-                  {new Date(inquiry.createdAt).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}
-                </td>
-              </tr>
-            ))}
+            ) : rows.map((inquiry) => {
+              const topicLabel = inquiry.topic ? inquiryTopicLabels[inquiry.topic] ?? inquiry.topic : "";
+
+              return (
+                <tr className="border-b border-outline-variant/70 last:border-0" key={inquiry.id}>
+                  <td className="px-5 py-4">
+                    <p className="font-body-md font-semibold text-on-surface">{inquiry.name}</p>
+                    <p className="mt-1 text-sm text-on-surface-variant">
+                      {[inquiry.phone, inquiry.email].filter(Boolean).join(" · ") || "ไม่ได้ระบุช่องทางติดต่อ"}
+                    </p>
+                    {inquiry.message ? <p className="mt-2 max-w-md text-sm text-on-surface-variant">{inquiry.message}</p> : null}
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-4 font-body-md text-sm text-on-surface-variant">
+                    <span className="block">{inquiryKindLabels[inquiry.kind]}</span>
+                    {topicLabel ? (
+                      <span className="mt-1 inline-block border border-primary/40 bg-primary/10 px-2 py-0.5 font-label-caps text-label-caps text-primary">
+                        {topicLabel}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className="px-5 py-4 font-body-md text-sm text-on-surface-variant">
+                    {inquiry.productSlug
+                      ? <Link className="text-primary hover:underline" href={`/products/${inquiry.productSlug}`}>{inquiry.productName}</Link>
+                      : inquiry.productName || "—"}
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-4">
+                    <select
+                      aria-label={`เปลี่ยนสถานะข้อความของ ${inquiry.name}`}
+                      className="min-h-10 cursor-pointer border border-outline-variant bg-surface-container px-2 py-1 font-label-caps text-label-caps text-on-surface focus:border-primary disabled:opacity-50"
+                      disabled={!databaseConfigured || updatingId === inquiry.id}
+                      onChange={(event) => updateStatus(inquiry.id, event.target.value as InquiryStatus)}
+                      value={inquiry.status}
+                    >
+                      <option value="new">{inquiryStatusLabels.new}</option>
+                      <option value="read">{inquiryStatusLabels.read}</option>
+                      <option value="done">{inquiryStatusLabels.done}</option>
+                    </select>
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-4 text-right font-body-md text-sm text-on-surface-variant">
+                    {formatThaiTimestamp(inquiry.createdAt)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+
+      {hasMore ? (
+        <div className="flex justify-center">
+          <button
+            className="inline-flex min-h-11 items-center gap-2 border border-outline px-6 py-3 font-label-caps text-label-caps text-on-surface transition-colors hover:border-primary hover:text-primary disabled:opacity-50"
+            disabled={loadingMore}
+            onClick={loadMore}
+            type="button"
+          >
+            {loadingMore ? "กำลังโหลด..." : `โหลดข้อความเพิ่มเติม (${rows.length}/${counts.total})`}
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -556,8 +1091,8 @@ function AdminSettings() {
       </div>
       <form className="max-w-2xl space-y-stack-lg border border-outline-variant bg-surface-container-lowest p-stack-lg" onSubmit={(event) => { event.preventDefault(); setSaved(true); }}>
         <TextField id="store-name" label="ชื่อร้าน" placeholder="KORN & COINS" />
-        <TextField id="store-phone" label="เบอร์โทรศัพท์" placeholder="097-879-8996" />
-        <TextField id="store-email" label="อีเมล" placeholder="amkorn.n@gmail.com" />
+        <TextField id="store-phone" label="เบอร์โทรศัพท์" placeholder={shopContact.phone} />
+        <TextField id="store-email" label="อีเมล" placeholder={shopContact.email} />
         <div className="flex flex-wrap items-center gap-4">
           <button className="bg-primary px-5 py-3 font-label-caps text-label-caps text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container" type="submit">บันทึกการตั้งค่า</button>
           {saved ? <p className="font-body-md text-sm text-primary" role="status">บันทึกข้อมูลในหน้าจอนี้แล้ว</p> : null}
@@ -580,11 +1115,34 @@ function FormSection({ icon, title, aside, children }: { icon: IconName; title: 
   );
 }
 
-function SelectField({ id, label, placeholder, options, required = false }: { id: string; label: string; placeholder: string; options: string[]; required?: boolean }) {
+function SelectField({
+  id,
+  label,
+  placeholder,
+  options,
+  required = false,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  options: string[];
+  required?: boolean;
+  value?: string;
+  onChange?: (value: string) => void;
+}) {
   return (
     <div className="relative pt-6">
       <label className="absolute left-0 top-0 font-label-caps text-label-caps text-on-surface-variant" htmlFor={id}>{label}</label>
-      <select required={required} className="w-full cursor-pointer appearance-none border-b border-outline-variant bg-transparent py-2 font-body-lg text-body-lg text-on-surface focus:border-primary focus:ring-0" defaultValue="" id={id} name={id}>
+      <select
+        required={required}
+        className="w-full cursor-pointer appearance-none border-b border-outline-variant bg-transparent py-2 font-body-lg text-body-lg text-on-surface focus:border-primary focus:ring-0"
+        id={id}
+        name={id}
+        onChange={onChange ? (event) => onChange(event.target.value) : undefined}
+        value={value ?? ""}
+      >
         <option disabled value="">{placeholder}</option>
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
       </select>
@@ -593,19 +1151,63 @@ function SelectField({ id, label, placeholder, options, required = false }: { id
   );
 }
 
-function TextField({ id, label, placeholder, large = false, defaultValue, required = false }: { id: string; label: string; placeholder: string; large?: boolean; defaultValue?: string; required?: boolean }) {
+function TextField({
+  id,
+  label,
+  placeholder,
+  large = false,
+  defaultValue,
+  value,
+  onChange,
+  required = false,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  large?: boolean;
+  defaultValue?: string;
+  value?: string;
+  onChange?: (value: string) => void;
+  required?: boolean;
+}) {
+  const controlledProps = value !== undefined
+    ? { value, onChange: onChange ? (event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value) : undefined }
+    : { defaultValue };
+
   return (
     <div className="relative pt-6">
       <label className="absolute left-0 top-0 font-label-caps text-label-caps text-on-surface-variant" htmlFor={id}>{label}</label>
-      <input required={required} defaultValue={defaultValue} className={`w-full border-b border-outline-variant bg-transparent py-2 text-on-surface placeholder:text-outline-variant focus:border-primary focus:ring-0 ${large ? "font-headline-lg text-headline-lg placeholder:font-body-lg placeholder:font-normal" : "font-body-lg text-body-lg"}`} id={id} name={id} placeholder={placeholder} type="text" />
+      <input
+        required={required}
+        {...controlledProps}
+        className={`w-full border-b border-outline-variant bg-transparent py-2 text-on-surface placeholder:text-outline-variant focus:border-primary focus:ring-0 ${large ? "font-headline-lg text-headline-lg placeholder:font-body-lg placeholder:font-normal" : "font-body-lg text-body-lg"}`}
+        id={id}
+        name={id}
+        placeholder={placeholder}
+        type="text"
+      />
     </div>
   );
 }
 
-function ListingType({ value, title, icon, description, defaultChecked = false }: { value: string; title: string; icon: IconName; description: string; defaultChecked?: boolean }) {
+function ListingType({
+  value,
+  title,
+  icon,
+  description,
+  checked,
+  onChange,
+}: {
+  value: string;
+  title: string;
+  icon: IconName;
+  description: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
   return (
     <label className="cursor-pointer">
-      <input defaultChecked={defaultChecked} className="peer sr-only" name="listing_type" type="radio" value={value} />
+      <input checked={checked} className="peer sr-only" name="listing_type" onChange={onChange} type="radio" value={value} />
       <div className="flex h-full flex-col gap-4 border border-outline-variant p-6 transition-all peer-checked:border-primary peer-checked:bg-surface-container-low">
         <div className="flex items-center justify-between"><span className="font-body-md text-body-md font-semibold text-on-surface">{title}</span><Icon name={icon} className="text-outline-variant" /></div>
         <p className="font-body-md text-sm text-on-surface-variant">{description}</p>

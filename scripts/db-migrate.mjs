@@ -9,7 +9,24 @@ if (!connectionString) {
   throw new Error("ตั้งค่า DATABASE_URL หรือ DIRECT_URL ก่อนรัน npm run db:migrate");
 }
 
-// รันทุกไฟล์ .sql ในโฟลเดอร์ migrations เรียงตามชื่อ เพื่อให้ migration ที่เพิ่มใหม่ถูกรันด้วย
+function shouldUseSsl(url) {
+  if (process.env.DATABASE_SSL === "false") {
+    return false;
+  }
+
+  if (process.env.DATABASE_SSL === "true") {
+    return true;
+  }
+
+  if (/sslmode=(disable|allow)/i.test(url)) {
+    return false;
+  }
+
+  return !/(localhost|127\.0\.0\.1)/i.test(url);
+}
+
+// รันทุกไฟล์ .sql ในโฟลเดอร์ migrations เรียงตามชื่อ พร้อมเก็บประวัติใน schema_migrations
+// และครอบแต่ละไฟล์ด้วย transaction เพื่อไม่ให้ตารางค้างอยู่ในสถานะครึ่งๆ กลางๆ เมื่อเกิด error
 const migrationsDir = resolve(process.cwd(), "db/migrations");
 const migrationFiles = (await readdir(migrationsDir))
   .filter((file) => file.endsWith(".sql"))
@@ -24,33 +41,64 @@ const migrations = await Promise.all(
     file,
     statements: (await readFile(join(migrationsDir, file), "utf8"))
       .split(/;\s*(?:\n|$)/)
-      .map((statement) => statement.trim())
+      .map((statement) =>
+        statement
+          .split("\n")
+          .filter((line) => !line.trim().startsWith("--"))
+          .join("\n")
+          .trim(),
+      )
       .filter(Boolean),
   })),
 );
 
 const client = new Client({
   connectionString,
-  ssl: process.env.DATABASE_SSL === "false" || /localhost|127\.0\.0\.1/i.test(connectionString)
-    ? undefined
-    : { rejectUnauthorized: false },
+  ssl: shouldUseSsl(connectionString) ? { rejectUnauthorized: false } : undefined,
 });
 
 try {
   await client.connect();
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      filename TEXT PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
 
-  let applied = 0;
+  const appliedResult = await client.query("SELECT filename FROM schema_migrations");
+  const appliedFiles = new Set(appliedResult.rows.map((row) => row.filename));
+
+  let appliedCount = 0;
+  let skippedCount = 0;
 
   for (const { file, statements } of migrations) {
-    for (const statement of statements) {
-      await client.query(statement);
+    if (appliedFiles.has(file)) {
+      skippedCount += 1;
+      console.log(`  ${file}: already applied (skipped)`);
+      continue;
     }
 
-    applied += statements.length;
-    console.log(`  ${file}: ${statements.length} statements`);
+    await client.query("BEGIN");
+    try {
+      for (const statement of statements) {
+        await client.query(statement);
+      }
+
+      await client.query("INSERT INTO schema_migrations (filename) VALUES ($1)", [file]);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    }
+
+    appliedCount += statements.length;
+    console.log(`  ${file}: ${statements.length} statements applied`);
   }
 
-  console.log(`PostgreSQL migration complete: ${applied} statements from ${migrations.length} files applied.`);
+  console.log(
+    `PostgreSQL migration complete: ${appliedCount} statements applied, ${skippedCount} files skipped (${migrations.length} total).`,
+  );
 } finally {
   await client.end();
 }

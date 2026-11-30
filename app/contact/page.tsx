@@ -7,8 +7,10 @@ import { SiteFooter } from "../../components/site-footer";
 import { shopContact, socialLinks } from "../../components/site-data";
 import { getCatalogProducts } from "../../lib/catalog-repository";
 
+export const revalidate = 300;
+
 export const metadata = {
-  title: "ติดต่อ KORN & COINS | พระเครื่องและเหรียญสะสม",
+  title: "ติดต่อ KORN & COINS | ทองคำ เหรียญ พระเครื่อง เครื่องประดับ และนาฬิกา",
 };
 
 export default async function ContactPage() {

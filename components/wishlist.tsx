@@ -17,10 +17,19 @@ interface WishlistContextValue {
   items: WishlistItem[];
   isSaved: (id: string) => boolean;
   toggleItem: (item: WishlistItem) => void;
+  removeItem: (id: string) => void;
 }
 
 const WishlistContext = createContext<WishlistContextValue | null>(null);
 const storageKey = "korn-coins-wishlist";
+
+function isSafeWishlistImage(src: string) {
+  return (
+    (src.startsWith("/images/") || src.startsWith("/api/images/")) &&
+    !src.includes("..") &&
+    !/[\s\\]/.test(src)
+  );
+}
 
 function isWishlistItem(value: unknown): value is WishlistItem {
   if (typeof value !== "object" || value === null) {
@@ -29,9 +38,11 @@ function isWishlistItem(value: unknown): value is WishlistItem {
 
   const item = value as Record<string, unknown>;
   return typeof item.id === "string"
+    && item.id.length > 0
     && typeof item.name === "string"
     && typeof item.price === "string"
     && typeof item.image === "string"
+    && isSafeWishlistImage(item.image)
     && (item.slug === undefined || typeof item.slug === "string");
 }
 
@@ -104,6 +115,9 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
         ? currentItems.filter((currentItem) => currentItem.id !== item.id)
         : [...currentItems, item]);
     },
+    removeItem: (id) => {
+      setItems((currentItems) => currentItems.filter((currentItem) => currentItem.id !== id));
+    },
   }), [items]);
 
   return <WishlistContext.Provider value={value}>{children}</WishlistContext.Provider>;
@@ -142,48 +156,83 @@ export function WishlistToggle({
 }
 
 export function WishlistPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { items } = useWishlist();
+  const { items, removeItem } = useWishlist();
 
   if (!open) {
     return null;
   }
 
   return (
-    <div className="fixed right-4 top-20 z-[65] w-[min(360px,calc(100vw-2rem))] bg-surface-container-lowest border border-outline-variant shadow-2xl" role="dialog" aria-label="รายการโปรด">
-      <div className="flex justify-between items-center p-4 border-b border-outline-variant">
-        <div>
-          <h2 className="font-headline-md text-headline-md text-on-surface">รายการโปรด</h2>
-          <p className="font-label-caps text-label-caps text-on-surface-variant mt-1">{items.length} รายการ</p>
+    <div className="fixed inset-0 z-[65] bg-black/50" onClick={onClose}>
+      <div
+        aria-label="รายการโปรด"
+        aria-modal="true"
+        className="fixed right-4 top-20 flex max-h-[calc(100vh-6rem)] w-[min(360px,calc(100vw-2rem))] flex-col border border-outline-variant bg-surface-container-lowest shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-outline-variant p-4">
+          <div>
+            <h2 className="font-headline-md text-headline-md text-on-surface">รายการโปรด</h2>
+            <p className="mt-1 font-label-caps text-label-caps text-on-surface-variant">{items.length} รายการ</p>
+          </div>
+          <button
+            aria-label="ปิดรายการโปรด"
+            className="-mr-2 flex h-11 w-11 items-center justify-center text-on-surface-variant transition-colors hover:text-primary"
+            onClick={onClose}
+            type="button"
+          >
+            <Icon name="close" />
+          </button>
         </div>
-        <button aria-label="ปิดรายการโปรด" className="text-on-surface-variant hover:text-primary" onClick={onClose} type="button">
-          <Icon name="close" />
-        </button>
-      </div>
-      <div className="p-4">
-        {items.length === 0 ? (
-          <div className="text-center py-5">
-            <Icon name="heart" className="mx-auto text-primary" size={30} />
-            <p className="font-body-md text-on-surface mt-3">ยังไม่มีรายการโปรด</p>
-            <p className="font-body-md text-sm text-on-surface-variant mt-1">กดหัวใจเพื่อเก็บรายการที่สนใจไว้ดูภายหลัง</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {items.map((item) => (
-              <Link key={item.id} className="flex items-center gap-3 p-2 hover:bg-surface-container-low transition-colors" href={item.slug ? `/products/${item.slug}` : "/watches/rolex-submariner"} onClick={onClose}>
-                <div className="relative w-14 h-14 shrink-0 overflow-hidden bg-surface-container-low">
-                  <Image fill className="object-cover" sizes="56px" src={item.image} alt={item.name} />
+
+        <div className="flex-1 overflow-y-auto p-4">
+          {items.length === 0 ? (
+            <div className="py-5 text-center">
+              <Icon name="heart" className="mx-auto text-primary" size={30} />
+              <p className="mt-3 font-body-md text-on-surface">ยังไม่มีรายการโปรด</p>
+              <p className="mt-1 font-body-md text-sm text-on-surface-variant">กดหัวใจเพื่อเก็บรายการที่สนใจไว้ดูภายหลัง</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {items.map((item) => (
+                <div key={item.id} className="flex items-center gap-2 p-2 transition-colors hover:bg-surface-container-low">
+                  <Link
+                    className="flex min-w-0 flex-1 items-center gap-3"
+                    href={item.slug ? `/products/${item.slug}` : "/products"}
+                    onClick={onClose}
+                  >
+                    <div className="relative h-14 w-14 shrink-0 overflow-hidden bg-surface-container-low">
+                      <Image fill className="object-cover" sizes="56px" src={item.image} alt={item.name} />
+                    </div>
+                    <span className="min-w-0">
+                      <span className="block truncate font-body-md font-semibold text-on-surface">{item.name}</span>
+                      <span className="mt-1 block font-body-md text-sm text-primary">{item.price}</span>
+                    </span>
+                  </Link>
+                  <button
+                    aria-label={`นำ ${item.name} ออกจากรายการโปรด`}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center text-on-surface-variant transition-colors hover:text-error"
+                    onClick={() => removeItem(item.id)}
+                    type="button"
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
                 </div>
-                <span className="min-w-0">
-                  <span className="block font-body-md font-semibold text-on-surface truncate">{item.name}</span>
-                  <span className="block font-body-md text-sm text-primary mt-1">{item.price}</span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
-        <Link className="mt-4 inline-flex w-full justify-center border border-outline px-4 py-3 font-label-caps text-label-caps text-on-surface hover:bg-surface-container transition-colors" href="/watches/rolex-submariner" onClick={onClose}>
-          ดูสินค้าทั้งหมด
-        </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="shrink-0 border-t border-outline-variant p-4">
+          <Link
+            className="inline-flex min-h-11 w-full items-center justify-center border border-outline px-4 py-3 font-label-caps text-label-caps text-on-surface transition-colors hover:bg-surface-container"
+            href="/products"
+            onClick={onClose}
+          >
+            ดูสินค้าทั้งหมด
+          </Link>
+        </div>
       </div>
     </div>
   );

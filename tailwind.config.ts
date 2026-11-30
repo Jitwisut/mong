@@ -83,6 +83,7 @@ const config: Config = {
         "body-md": ["var(--font-manrope)", "var(--font-noto-thai)", "sans-serif"],
       },
       fontSize: {
+        "headline-sm": ["20px", { lineHeight: "28px", fontWeight: "600" }],
         "headline-md": ["24px", { lineHeight: "32px", fontWeight: "600" }],
         "thai-support": ["16px", { lineHeight: "26px", fontWeight: "400" }],
         "headline-lg": ["32px", { lineHeight: "40px", fontWeight: "600" }],

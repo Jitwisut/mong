@@ -7,7 +7,7 @@ import { shopContact } from "./site-data";
 export function ContactForm() {
   const [inquiryType, setInquiryType] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ message: string; showFallbackContact: boolean } | null>(null);
   const [isSending, setIsSending] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -21,11 +21,11 @@ export function ContactForm() {
 
     if (!name || !email || !inquiryType || !message) {
       setSubmitted(false);
-      setError("กรุณากรอกข้อมูลให้ครบทุกช่องก่อนส่งข้อความ");
+      setError({ message: "กรุณากรอกข้อมูลให้ครบทุกช่องก่อนส่งข้อความ", showFallbackContact: false });
       return;
     }
 
-    setError("");
+    setError(null);
     setSubmitted(false);
     setIsSending(true);
 
@@ -41,7 +41,7 @@ export function ContactForm() {
         const apiMessage = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
           ? result.error
           : "ส่งข้อความไม่สำเร็จ";
-        setError(apiMessage);
+        setError({ message: apiMessage, showFallbackContact: response.status >= 500 });
         return;
       }
 
@@ -49,7 +49,7 @@ export function ContactForm() {
       form.reset();
       setInquiryType("");
     } catch {
-      setError("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ");
+      setError({ message: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ", showFallbackContact: true });
     } finally {
       setIsSending(false);
     }
@@ -73,6 +73,7 @@ export function ContactForm() {
         <div className="relative group mt-stack-lg">
           <label className="font-label-caps text-label-caps text-on-surface-variant absolute -top-4 left-0 transition-all group-focus-within:text-primary" htmlFor="inquiry-type">หัวข้อที่ต้องการติดต่อ</label>
           <select
+            required
             className={`input-minimal w-full font-body-md text-body-md mt-2 focus:ring-0 appearance-none bg-transparent pb-2 ${inquiryType ? "text-on-background" : "text-on-surface-variant"}`}
             id="inquiry-type"
             name="inquiry"
@@ -96,13 +97,15 @@ export function ContactForm() {
 
         {error ? (
           <div className="border-l-2 border-error pl-4 font-body-md text-sm text-error" role="alert">
-            <p>{error}</p>
-            <p className="mt-2 text-on-surface-variant">
-              ติดต่อร้านโดยตรงได้ที่{" "}
-              <a className="text-primary underline" href={shopContact.phoneHref}>{shopContact.phone}</a>
-              {" "}หรือ{" "}
-              <a className="text-primary underline" href={shopContact.emailHref}>{shopContact.email}</a>
-            </p>
+            <p>{error.message}</p>
+            {error.showFallbackContact ? (
+              <p className="mt-2 text-on-surface-variant">
+                ติดต่อร้านโดยตรงได้ที่{" "}
+                <a className="text-primary underline" href={shopContact.phoneHref}>{shopContact.phone}</a>
+                {" "}หรือ{" "}
+                <a className="text-primary underline" href={shopContact.emailHref}>{shopContact.email}</a>
+              </p>
+            ) : null}
           </div>
         ) : null}
         {submitted ? (

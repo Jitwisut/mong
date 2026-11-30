@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { categoryLabels, isProductCategory, type ProductCategory } from "../../../../components/catalog-data";
-import { isAdminSessionValid, ADMIN_SESSION_COOKIE } from "../../../../lib/admin-auth";
+import type { ProductImage } from "../../../../components/site-data";
+import { verifyAdminSession, ADMIN_SESSION_COOKIE } from "../../../../lib/admin-auth";
 import { createCatalogProduct } from "../../../../lib/catalog-repository";
 
 export const runtime = "nodejs";
@@ -25,11 +26,35 @@ function readString(body: JsonRecord, ...keys: string[]) {
   return "";
 }
 
+function isAllowedImageUrl(url: string) {
+  if (!url || url.includes("..") || url.includes("?") || url.includes("#") || /[\s\\]/.test(url)) {
+    return false;
+  }
+
+  return url.startsWith("/images/") || url.startsWith("/api/images/");
+}
+
+function isAllowedVideoUrl(url: string) {
+  if (!url || url.includes("..") || url.includes("?") || url.includes("#") || /[\s\\]/.test(url)) {
+    return false;
+  }
+
+  return url.startsWith("/videos/");
+}
+
 function createSlug(value: string) {
-  const slug = value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
+  // แยกทำ NFKD เฉพาะส่วนที่ไม่ใช่ภาษาไทย เพื่อไม่ให้สระอำ (ำ = U+0E33) ถูกแตกเป็นนิคหิต+สระอา
+  const normalized = value
+    .normalize("NFC")
+    .replace(/[^\u0E00-\u0E7F]+/g, (segment) =>
+      segment
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, ""),
+    )
+    .normalize("NFC");
+
+  const slug = normalized
     .replace(/[^a-z0-9ก-๙]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 100);
@@ -56,19 +81,39 @@ function readCategory(value: string): ProductCategory | null {
   return categoryMap[value] ?? (isProductCategory(value) ? value : null);
 }
 
-function readGallery(body: JsonRecord, image: string, name: string) {
+function readGallery(body: JsonRecord, image: string, name: string): ProductImage[] {
   const value = body.gallery;
 
   if (!Array.isArray(value)) {
     return [{ id: 0, src: image, alt: name }];
   }
 
-  const gallery = value.flatMap((entry, index) => {
+  const gallery = value.flatMap<ProductImage>((entry, index) => {
     if (!isRecord(entry) || typeof entry.src !== "string" || typeof entry.alt !== "string") {
       return [];
     }
 
-    return [{ id: typeof entry.id === "number" ? entry.id : index, src: entry.src, alt: entry.alt }];
+    const src = entry.src.trim();
+    const alt = entry.alt.trim() || name;
+    const id = typeof entry.id === "number" && Number.isFinite(entry.id) ? entry.id : index;
+
+    if (entry.kind === "video") {
+      if (!isAllowedVideoUrl(src)) {
+        return [];
+      }
+
+      const poster = typeof entry.poster === "string" && isAllowedImageUrl(entry.poster.trim())
+        ? entry.poster.trim()
+        : undefined;
+
+      return [{ id, src, alt, kind: "video", ...(poster ? { poster } : {}) }];
+    }
+
+    if (!isAllowedImageUrl(src)) {
+      return [];
+    }
+
+    return [{ id, src, alt }];
   });
 
   return gallery.length > 0 ? gallery : [{ id: 0, src: image, alt: name }];
@@ -78,30 +123,34 @@ export async function POST(request: Request) {
   const cookieStore = await cookies();
   const sessionToken = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
 
-  if (!isAdminSessionValid(sessionToken)) {
+  if (!(await verifyAdminSession(sessionToken))) {
     return NextResponse.json({ error: "ไม่ได้รับอนุญาต" }, { status: 401 });
   }
 
+  const rawBody: unknown = await request.json().catch(() => null);
+
+  if (!isRecord(rawBody)) {
+    return NextResponse.json({ error: "รูปแบบข้อมูลสินค้าไม่ถูกต้อง" }, { status: 400 });
+  }
+
+  const name = readString(rawBody, "name", "title");
+  const category = readCategory(readString(rawBody, "category"));
+
+  if (!name || !category) {
+    return NextResponse.json({ error: "กรุณาระบุชื่อสินค้าและหมวดหมู่" }, { status: 400 });
+  }
+
+  const image = readString(rawBody, "image");
+
+  if (!image) {
+    return NextResponse.json({ error: "กรุณาอัปโหลดภาพหลักของสินค้า" }, { status: 400 });
+  }
+
+  if (!isAllowedImageUrl(image)) {
+    return NextResponse.json({ error: "ที่อยู่รูปภาพหลักไม่ถูกต้อง กรุณาอัปโหลดผ่านระบบ" }, { status: 400 });
+  }
+
   try {
-    const rawBody: unknown = await request.json();
-
-    if (!isRecord(rawBody)) {
-      return NextResponse.json({ error: "ข้อมูลสินค้าไม่ถูกต้อง" }, { status: 400 });
-    }
-
-    const name = readString(rawBody, "name", "title");
-    const category = readCategory(readString(rawBody, "category"));
-
-    if (!name || !category) {
-      return NextResponse.json({ error: "กรุณาระบุชื่อสินค้าและหมวดหมู่" }, { status: 400 });
-    }
-
-    const image = readString(rawBody, "image");
-
-    if (!image) {
-      return NextResponse.json({ error: "กรุณาอัปโหลดภาพหลักของสินค้า" }, { status: 400 });
-    }
-
     const description = readString(rawBody, "description") || `รายละเอียดของ ${name}`;
     const product = await createCatalogProduct({
       id: readString(rawBody, "id") || randomUUID(),
@@ -122,8 +171,11 @@ export async function POST(request: Request) {
     });
 
     revalidatePath("/");
+    revalidatePath("/products");
     revalidatePath("/watches/rolex-submariner");
-    revalidatePath(`/products/${product.slug}`);
+    revalidatePath("/contact");
+    revalidatePath("/products/[slug]", "page");
+    revalidatePath(`/products/${encodeURIComponent(product.slug)}`);
     revalidatePath("/admin");
 
     return NextResponse.json({ product }, { status: 201 });
@@ -133,6 +185,10 @@ export async function POST(request: Request) {
     }
 
     if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+      const constraint = "constraint" in error && typeof error.constraint === "string" ? error.constraint : "";
+      if (constraint === "products_pkey") {
+        return NextResponse.json({ error: "รหัสสินค้า (ID) นี้มีอยู่แล้ว กรุณาลองใหม่" }, { status: 409 });
+      }
       return NextResponse.json({ error: "Slug นี้มีอยู่แล้ว กรุณาใช้ slug อื่น" }, { status: 409 });
     }
 

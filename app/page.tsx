@@ -87,7 +87,7 @@ export default async function HomePage() {
               <p className="font-label-caps text-label-caps text-primary">หมวดหมู่ยอดนิยม</p>
               <h2 className="font-headline-lg text-headline-lg text-on-surface mt-2">เลือกชมคอลเลกชัน</h2>
             </div>
-            <Link className="inline-flex items-center gap-2 font-label-caps text-label-caps text-primary hover:text-on-surface" href="/watches/rolex-submariner">
+            <Link className="inline-flex items-center gap-2 font-label-caps text-label-caps text-primary hover:text-on-surface" href="/products">
               ดูสินค้าทั้งหมด <span aria-hidden="true">→</span>
             </Link>
           </div>
@@ -124,7 +124,7 @@ export default async function HomePage() {
                 <h2 className="font-headline-lg text-headline-lg text-on-surface mt-2">สินค้าที่คัดสรรไว้ให้ชม</h2>
                 <p className="font-body-md text-body-md text-on-surface-variant mt-2 max-w-2xl">ชมทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหลายรายการในสไตล์แคตตาล็อก พร้อมกดดูรายละเอียดและสอบถามทีมงานได้ทันที</p>
               </div>
-              <Link className="inline-flex items-center gap-2 font-label-caps text-label-caps text-primary hover:text-on-surface" href="/watches/rolex-submariner">
+              <Link className="inline-flex items-center gap-2 font-label-caps text-label-caps text-primary hover:text-on-surface" href="/products">
                 ดูสินค้าทั้งหมด <span aria-hidden="true">→</span>
               </Link>
             </div>
