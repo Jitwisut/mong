@@ -6,38 +6,44 @@ interface CatalogFilterProps {
   href: string;
   label: string;
   active: boolean;
+  count?: number;
 }
 
 /**
- * ชิปกรองหมวดสินค้า ชี้ไปหน้าแคตตาล็อกที่เรนเดอร์ฝั่งเซิร์ฟเวอร์ทุกครั้ง
- * จึงต้องมีสถานะ "กำลังโหลด" ให้เห็น ไม่งั้นกดแล้วเหมือนไม่มีอะไรเกิดขึ้น
+ * แถบหมวดหมู่สไตล์เส้นขีดล่าง (Editorial Underline Tabs)
+ * ใช้เส้นสีแดงกำมะหยี่ใต้รายการที่เลือก แทนปุ่มกรอบสี่เหลี่ยมแข็งๆ
  */
-export function CatalogFilter({ href, label, active }: CatalogFilterProps) {
+export function CatalogFilter({ href, label, active, count }: CatalogFilterProps) {
   return (
     <Link
       aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-11 items-center gap-2 border px-4 py-2 font-label-caps text-label-caps transition-all active:scale-95 ${
+      className={`-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-1 pb-2.5 pt-2 font-body-md text-sm transition-colors ${
         active
-          ? "border-primary bg-primary text-on-primary"
-          : "border-outline text-on-surface hover:border-primary hover:text-primary"
+          ? "border-primary font-semibold text-primary"
+          : "border-transparent text-on-surface-variant hover:border-outline hover:text-on-surface"
       }`}
       href={href}
     >
-      <CatalogFilterLabel active={active} label={label} />
+      <CatalogFilterLabel active={active} count={count} label={label} />
     </Link>
   );
 }
 
-function CatalogFilterLabel({ label, active }: { label: string; active: boolean }) {
+function CatalogFilterLabel({ label, active, count }: { label: string; active: boolean; count?: number }) {
   const { pending } = useLinkStatus();
 
   return (
     <>
-      {label}
+      <span>{label}</span>
+      {count !== undefined ? (
+        <span className={`text-xs tabular-nums ${active ? "text-primary/80" : "text-ink-faint"}`}>
+          ({count})
+        </span>
+      ) : null}
       {pending ? (
         <span
           aria-label="กำลังโหลด"
-          className={`inline-block h-3 w-3 shrink-0 animate-spin rounded-full border border-t-transparent ${active ? "border-on-primary" : "border-primary"}`}
+          className="inline-block h-3 w-3 shrink-0 animate-spin rounded-full border border-primary border-t-transparent"
           role="status"
         />
       ) : null}

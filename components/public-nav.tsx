@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useMemo, useState } from "react";
 import { catalogProducts, categoryLabels, type CatalogProduct } from "./catalog-data";
 import { Icon } from "./icons";
+import { shopContact } from "./site-data";
 import { useModalDismiss } from "./use-modal-dismiss";
 import { WishlistPanel, useWishlist } from "./wishlist";
 
@@ -25,28 +27,26 @@ const navItems = [
   { label: "พระเครื่อง", href: "/products?category=amulets", key: "amulets" },
   { label: "เครื่องประดับ", href: "/products?category=jewelry", key: "jewelry" },
   { label: "นาฬิกา", href: "/products?category=watches", key: "watches" },
-  { label: "บริการ", href: "/contact", key: "services" },
+  { label: "หน้าร้านและติดต่อ", href: "/contact", key: "services" },
 ] as const;
 
 const baseSearchItems = [
-  { label: "ทองคำ", description: "ทองคำแท่งและทองรูปพรรณ อยู่ระหว่างจัดเตรียมรายการ", href: "/products?category=gold" },
+  { label: "ทองคำ", description: "ทองคำแท่งและทองรูปพรรณ สอบถามราคาวันนี้ได้โดยตรง", href: "/products?category=gold" },
   { label: "เหรียญ,ธนบัตร", description: "เหรียญไทย เหรียญกษาปณ์ ธนบัตร และเหรียญที่ระลึก", href: "/products?category=coins" },
   { label: "พระเครื่อง", description: "พระพิมพ์ไทยและวัตถุมงคลคัดสรร", href: "/products?category=amulets" },
-  { label: "เครื่องประดับ", description: "เครื่องประดับและของสะสมคัดสรร", href: "/products?category=jewelry" },
-  { label: "นาฬิกา", description: "นาฬิกาหรูคัดสรร พร้อมภาพสินค้าจริง", href: "/products?category=watches" },
-  { label: "บริการรับซื้อ–ขาย", description: "ประเมิน ตรวจสอบ และให้คำปรึกษา", href: "/contact" },
-  { label: "ติดต่อ KORN & COINS", description: "สอบถามข้อมูลและนัดหมายเข้าชมร้าน", href: "/contact" },
+  { label: "เครื่องประดับ", description: "เครื่องประดับโบราณ เพชร อัญมณี และของสะสม", href: "/products?category=jewelry" },
+  { label: "นาฬิกา", description: "นาฬิกาหรูคัดสรร พร้อมภาพสินค้าจริงและชุดกล่อง–ใบรับประกัน", href: "/products?category=watches" },
+  { label: "นัดหมายและติดต่อร้าน", description: "พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 · ประเมิน ตรวจสอบ และรับซื้อ–ขาย", href: "/contact" },
 ];
 
-export function PublicNav({ active = null, mobileMenu = true, variant = "home", searchProducts }: PublicNavProps) {
+export function PublicNav({ active = null, mobileMenu = true, searchProducts }: PublicNavProps) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [wishlistOpen, setWishlistOpen] = useState(false);
   const [query, setQuery] = useState("");
   const { items } = useWishlist();
-  const actionTextClass = variant === "home" ? "text-primary" : variant === "product" ? "text-on-surface" : "text-on-surface-variant";
-  const navLinkClass = "hidden md:flex items-center gap-stack-lg";
+
   const searchItems = useMemo(
     () => [
       ...baseSearchItems,
@@ -58,6 +58,7 @@ export function PublicNav({ active = null, mobileMenu = true, variant = "home", 
     ],
     [searchProducts],
   );
+
   const filteredSearchItems = useMemo(
     () => searchItems.filter((item) => `${item.label} ${item.description}`.toLowerCase().includes(query.toLowerCase())),
     [query, searchItems],
@@ -107,7 +108,9 @@ export function PublicNav({ active = null, mobileMenu = true, variant = "home", 
       <Link
         key={item.key}
         aria-current={active === item.key ? "page" : undefined}
-        className={`group font-label-caps text-label-caps transition-opacity active:opacity-60 ${placement === "mobile" ? "flex min-h-11 items-center" : "relative inline-flex items-center"}`}
+        className={`group font-body-md text-[14px] transition-opacity active:opacity-60 ${
+          placement === "mobile" ? "flex min-h-11 items-center" : "relative inline-flex items-center py-1"
+        }`}
         href={item.href}
         onClick={closeMobileMenu}
       >
@@ -115,85 +118,152 @@ export function PublicNav({ active = null, mobileMenu = true, variant = "home", 
       </Link>
     ));
 
-  const brand = (
-    <Link href="/" className="font-display-lg text-lg text-primary tracking-tight sm:text-headline-md" onClick={closeMobileMenu}>
-      KORN &amp; COINS
-    </Link>
-  );
-
   return (
     <>
-      <nav className="w-full top-0 sticky z-50 nav-gpu transition-all duration-300">
-        <div
-          aria-hidden="true"
-          className={`absolute inset-0 -z-10 ${variant === "home" ? "glass-nav" : "bg-surface/60 backdrop-blur-md border-b border-outline-variant"}`}
-        />
-        <div className="relative flex justify-between items-center px-gutter py-4 w-full max-w-container mx-auto">
-          {brand}
-          <div className={navLinkClass}>{renderLinks("desktop")}</div>
+      <div className="hidden border-b border-outline-variant bg-surface-container-low md:block">
+        <div className="mx-auto flex max-w-container items-center justify-between px-gutter py-2 text-xs text-on-surface-variant">
+          <p className="flex items-center gap-2">
+            <span className="font-medium text-on-surface">กร เหรียญทองคำ</span>
+            <span aria-hidden="true" className="text-outline">·</span>
+            <span>{shopContact.addressPlace} {shopContact.addressFloor}</span>
+          </p>
+          <div className="flex items-center gap-4 tabular-nums">
+            <span>เปิดรับชมและตรวจองค์จริงทุกวัน</span>
+            <span aria-hidden="true" className="text-outline">·</span>
+            <a className="font-medium text-on-surface transition-colors hover:text-primary" href={shopContact.phoneHref}>
+              โทร {shopContact.phone}
+            </a>
+          </div>
+        </div>
+      </div>
 
-          <div className="flex items-center gap-1 sm:gap-2">
-            {/* ค้นหาและรายการโปรดต้องเข้าถึงได้บนมือถือด้วย ก่อนหน้านี้ถูกซ่อนไว้หลัง md:
-                ทำให้ผู้ใช้มือถือกดหัวใจเก็บของได้แต่เปิดดูไม่ได้เลย */}
-            <button aria-label="ค้นหา" className={`flex h-10 w-10 items-center justify-center transition-all duration-300 hover:opacity-80 active:scale-95 md:h-11 md:w-11 ${actionTextClass}`} onClick={openSearch} type="button">
-              <Icon name="search" />
+      <nav className="sticky top-0 z-50 w-full border-b border-outline-variant bg-surface/95 nav-gpu">
+        <div className="mx-auto flex w-full max-w-container items-center justify-between gap-4 px-gutter py-3.5">
+          <Link href="/" className="group flex items-center gap-3 shrink-0" onClick={closeMobileMenu}>
+            <span className="relative h-9 w-9 overflow-hidden rounded-full border border-outline-variant bg-surface-dim shrink-0">
+              <Image fill sizes="36px" className="object-cover" src="/images/brand-logo.jpg" alt="ตรา KORN & COINS" />
+            </span>
+            <span className="flex flex-col leading-none">
+              <span className="font-latin-serif text-[21px] font-semibold tracking-[0.04em] text-on-surface transition-colors group-hover:text-primary sm:text-[23px]">
+                KORN &amp; COINS
+              </span>
+              <span className="mt-0.5 hidden text-[11px] text-ink-faint sm:block">กร เหรียญทองคำ</span>
+            </span>
+          </Link>
+
+          <div className="hidden items-center gap-6 lg:flex">{renderLinks("desktop")}</div>
+
+          <div className="flex items-center gap-1">
+            <button
+              aria-label="ค้นหา"
+              className="flex h-10 w-10 items-center justify-center text-on-surface transition-colors hover:text-primary active:scale-95 md:h-11 md:w-11"
+              onClick={openSearch}
+              type="button"
+            >
+              <Icon name="search" size={19} />
             </button>
-            <button aria-label={`รายการโปรด${items.length > 0 ? ` (${items.length} รายการ)` : ""}`} aria-expanded={wishlistOpen} className={`relative flex h-10 w-10 items-center justify-center transition-all duration-300 hover:opacity-80 active:scale-95 md:h-11 md:w-11 ${actionTextClass}`} onClick={toggleWishlist} type="button">
-              <Icon name="heart" />
+            <button
+              aria-label={`รายการโปรด${items.length > 0 ? ` (${items.length} รายการ)` : ""}`}
+              aria-expanded={wishlistOpen}
+              className="relative flex h-10 w-10 items-center justify-center text-on-surface transition-colors hover:text-primary active:scale-95 md:h-11 md:w-11"
+              onClick={toggleWishlist}
+              type="button"
+            >
+              <Icon name="heart" size={19} />
               {items.length > 0 ? (
-                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] leading-none text-on-primary">{items.length}</span>
+                <span className="tabular-nums absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-medium leading-none text-on-primary">
+                  {items.length}
+                </span>
               ) : null}
             </button>
-            <Link aria-label="ติดต่อเรา" className={`hidden h-11 w-11 items-center justify-center transition-all duration-300 hover:opacity-80 active:scale-95 md:flex ${actionTextClass}`} href="/contact">
-              <Icon name="user" />
+            <Link
+              aria-label="ติดต่อเรา"
+              className="hidden h-11 w-11 items-center justify-center text-on-surface transition-colors hover:text-primary active:scale-95 lg:flex"
+              href="/contact"
+            >
+              <Icon name="map-pin" size={19} />
             </Link>
             {mobileMenu ? (
-              <button aria-expanded={menuOpen} aria-label={menuOpen ? "ปิดเมนู" : "เปิดเมนู"} className="flex h-10 w-10 items-center justify-center text-primary md:hidden" onClick={toggleMobileMenu} type="button">
-                <Icon name={menuOpen ? "close" : "menu"} />
+              <button
+                aria-expanded={menuOpen}
+                aria-label={menuOpen ? "ปิดเมนู" : "เปิดเมนู"}
+                className="flex h-10 w-10 items-center justify-center text-on-surface transition-colors hover:text-primary lg:hidden"
+                onClick={toggleMobileMenu}
+                type="button"
+              >
+                <Icon name={menuOpen ? "close" : "menu"} size={20} />
               </button>
             ) : null}
           </div>
         </div>
 
         {mobileMenu && menuOpen ? (
-          <div className="relative md:hidden border-t border-outline-variant bg-surface/95 backdrop-blur-md px-gutter py-5 space-y-4">
-            <div className="flex flex-col divide-y divide-outline-variant/40">{renderLinks("mobile")}</div>
+          <div className="border-t border-outline-variant bg-surface-container-lowest px-gutter py-4 lg:hidden">
+            <div className="flex flex-col divide-y divide-outline-variant/60">{renderLinks("mobile")}</div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant pt-4 text-xs text-on-surface-variant">
+              <span>{shopContact.addressPlace} {shopContact.addressFloor}</span>
+              <a className="font-medium text-primary tabular-nums" href={shopContact.phoneHref}>{shopContact.phone}</a>
+            </div>
           </div>
         ) : null}
       </nav>
 
       {searchOpen ? (
-        <div className="fixed inset-0 z-[70] overflow-y-auto bg-black/65 p-4 md:p-10" onClick={closeSearch}>
+        <div className="fixed inset-0 z-[70] overflow-y-auto bg-surface-dim/55 p-4 md:p-10" onClick={closeSearch}>
           <section
             aria-label="ค้นหาของสะสม"
             aria-modal="true"
-            className="mx-auto flex max-h-[calc(100vh-2rem)] max-w-2xl flex-col border border-outline-variant bg-surface-container-lowest shadow-2xl md:max-h-[calc(100vh-5rem)]"
+            className="mx-auto flex max-h-[calc(100vh-2rem)] max-w-2xl flex-col border border-outline-variant bg-surface-container-lowest md:max-h-[calc(100vh-5rem)]"
             onClick={(event) => event.stopPropagation()}
             role="dialog"
           >
-            <div className="flex shrink-0 items-center justify-between border-b border-outline-variant p-5">
-              <h2 className="font-headline-md text-headline-md text-on-surface">ค้นหาของสะสม</h2>
-              <button aria-label="ปิดหน้าค้นหา" className="-mr-2 flex h-11 w-11 items-center justify-center text-on-surface-variant hover:text-primary" onClick={closeSearch} type="button">
+            <div className="flex shrink-0 items-center justify-between border-b border-outline-variant px-6 py-4">
+              <div>
+                <p className="text-xs text-ink-faint">ดัชนีแคตตาล็อก</p>
+                <h2 className="font-headline-md text-headline-md text-on-surface">ค้นหาของสะสม</h2>
+              </div>
+              <button
+                aria-label="ปิดหน้าค้นหา"
+                className="-mr-2 flex h-11 w-11 items-center justify-center text-on-surface-variant transition-colors hover:text-primary"
+                onClick={closeSearch}
+                type="button"
+              >
                 <Icon name="close" />
               </button>
             </div>
-            <form className="shrink-0 p-5" onSubmit={handleSearchSubmit}>
-              <div className="flex items-center gap-3 border-b border-outline-variant pb-2">
-                <Icon name="search" className="text-primary" />
-                <input autoFocus className="w-full bg-transparent border-0 focus:ring-0 text-body-lg text-on-surface" onChange={(event) => setQuery(event.target.value)} placeholder="เช่น เหรียญ พระเครื่อง หรือบริการ" type="search" value={query} />
+            <form className="shrink-0 px-6 pt-5 pb-3" onSubmit={handleSearchSubmit}>
+              <div className="flex items-center gap-3 border-b border-outline pb-2.5 focus-within:border-primary">
+                <Icon name="search" className="text-on-surface-variant shrink-0" size={18} />
+                <input
+                  autoFocus
+                  className="w-full border-0 bg-transparent text-body-lg text-on-surface placeholder:text-ink-faint focus:ring-0"
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="พิมพ์ชื่อรุ่น เช่น เหรียญทอง พระสมเด็จ Patek หรือบริการ"
+                  type="search"
+                  value={query}
+                />
               </div>
             </form>
-            <div className="flex-1 space-y-2 overflow-y-auto px-5 pb-5">
+            <div className="flex-1 divide-y divide-outline-variant/70 overflow-y-auto px-6 pb-5">
               {visibleSearchItems.length > 0 ? visibleSearchItems.map((item) => (
-                <Link key={`${item.href}-${item.label}`} className="flex items-center justify-between gap-4 border border-outline-variant p-4 hover:bg-surface-container-low transition-colors" href={item.href} onClick={closeSearch}>
-                  <span>
-                    <span className="block font-body-md font-semibold text-on-surface">{item.label}</span>
-                    <span className="block font-body-md text-sm text-on-surface-variant mt-1">{item.description}</span>
+                <Link
+                  key={`${item.href}-${item.label}`}
+                  className="group flex items-center justify-between gap-4 py-3.5 transition-colors hover:text-primary"
+                  href={item.href}
+                  onClick={closeSearch}
+                >
+                  <span className="min-w-0">
+                    <span className="block font-headline-md text-[16px] font-medium text-on-surface transition-colors group-hover:text-primary">
+                      {item.label}
+                    </span>
+                    <span className="mt-0.5 block truncate text-sm text-on-surface-variant">{item.description}</span>
                   </span>
-                  <Icon name="chevron-right" className="text-primary shrink-0" size={18} />
+                  <Icon name="chevron-right" className="shrink-0 text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary" size={18} />
                 </Link>
-              )) : <p className="font-body-md text-on-surface-variant py-4">ไม่พบรายการที่ค้นหา</p>}
-              {filteredSearchItems.length > visibleSearchItems.length ? <p className="pt-2 text-center font-label-caps text-label-caps tracking-widest text-on-surface-variant">แสดง 8 รายการแรก · พิมพ์ชื่อสินค้าเพื่อค้นหาให้เจาะจงขึ้น</p> : null}
+              )) : <p className="py-8 text-center font-body-md text-on-surface-variant">ไม่พบรายการที่ตรงกับคำค้นหา</p>}
+              {filteredSearchItems.length > visibleSearchItems.length ? (
+                <p className="pt-4 text-center text-xs text-ink-faint">แสดง 8 รายการแรก · พิมพ์ชื่อรุ่นหรือหมวดเพื่อกรองให้ละเอียดขึ้น</p>
+              ) : null}
             </div>
           </section>
         </div>
@@ -204,11 +274,6 @@ export function PublicNav({ active = null, mobileMenu = true, variant = "home", 
   );
 }
 
-
-/**
- * ต้องเป็นคอมโพเนนต์ลูกของ <Link> เพราะ useLinkStatus อ่านสถานะจาก Link ที่ครอบอยู่
- * ให้ผู้ใช้เห็นทันทีว่า "กดไปแล้ว" ระหว่างที่หน้ากำลังโหลด และเห็นว่าตอนนี้อยู่หน้าไหน
- */
 function NavLinkLabel({
   label,
   isActive,
@@ -226,7 +291,7 @@ function NavLinkLabel({
       <span
         className={`flex w-full items-center gap-2 border-l-2 pl-3 transition-colors ${
           isActive
-            ? "border-primary text-primary"
+            ? "border-primary font-semibold text-primary"
             : pending
               ? "border-primary/60 text-primary"
               : "border-transparent text-on-surface-variant"
@@ -239,12 +304,12 @@ function NavLinkLabel({
   }
 
   return (
-    <span className={`relative inline-flex items-center gap-2 pb-1 transition-colors ${highlighted ? "text-primary" : "text-on-surface-variant group-hover:text-primary"}`}>
+    <span className={`relative inline-flex items-center gap-1.5 pb-1 transition-colors ${highlighted ? "font-medium text-primary" : "text-on-surface-variant group-hover:text-on-surface"}`}>
       {label}
       {pending ? <NavSpinner /> : null}
       <span
         aria-hidden="true"
-        className={`absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary transition-transform duration-300 ${
+        className={`absolute inset-x-0 bottom-0 h-[1.5px] origin-left bg-primary transition-transform duration-200 ${
           isActive ? "scale-x-100" : pending ? "scale-x-100 opacity-60" : "scale-x-0 group-hover:scale-x-100"
         }`}
       />

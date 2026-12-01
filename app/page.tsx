@@ -1,158 +1,345 @@
 import Image from "next/image";
 import Link from "next/link";
+import { categoryLabels, type ProductCategory } from "../components/catalog-data";
 import { ProductGrid } from "../components/product-grid";
-import { Reveal } from "../components/reveal";
 import { PublicNav } from "../components/public-nav";
-import { Icon, type IconName } from "../components/icons";
-import { categories, shopGallery } from "../components/site-data";
+import { categories, shopContact, shopGallery } from "../components/site-data";
 import { SiteFooter } from "../components/site-footer";
 import { getCatalogProducts } from "../lib/catalog-repository";
 
-// แคช 5 นาที แล้วให้ revalidatePath() ใน /api/admin/products ล้างแคชทันทีที่เพิ่มสินค้าใหม่
-// (เดิมเป็น force-dynamic จึงยิงคิวรีฐานข้อมูลใหม่ทุก request ทั้งที่ข้อมูลแทบไม่เปลี่ยน)
 export const revalidate = 300;
 
-const heroHighlights: Array<{ icon: IconName; label: string }> = [
-  { icon: "shield-check", label: "ตรวจสอบองค์จริงโดยทีมงานผู้เชี่ยวชาญ" },
-  { icon: "truck", label: "รับซื้อ–ขายทุกวัน จัดส่งทั่วประเทศ" },
-  { icon: "map-pin", label: "นัดหมายเข้าชมร้านได้โดยตรง" },
+const categoryKeyById: Record<number, ProductCategory> = {
+  1: "gold",
+  2: "coins",
+  3: "amulets",
+  4: "jewelry",
+  5: "watches",
+};
+
+const housePrinciples = [
+  {
+    index: "01",
+    title: "ตรวจองค์จริงทุกชิ้น",
+    detail: "ดูรายละเอียดเนื้อหา พิมพ์ทรง ชุดกล่อง และใบรับประกันร่วมกันก่อนตกลงซื้อขาย",
+  },
+  {
+    index: "02",
+    title: "รับซื้อ–ฝากขายโปร่งใส",
+    detail: "ประเมินตามสภาพและราคาตลาดปัจจุบัน คุยรายละเอียดตรงกับทีมงานหน้าร้าน",
+  },
+  {
+    index: "03",
+    title: "นัดชมได้ที่หน้าร้านชั้น 7",
+    detail: `${shopContact.addressPlace} เปิดต้อนรับนักสะสมและผู้เริ่มต้นทุกวัน`,
+  },
 ];
 
 export default async function HomePage() {
   const catalogProducts = await getCatalogProducts();
-  const featuredProducts = catalogProducts.slice(0, 6);
+  const spotlightProduct = catalogProducts[0];
+  const gridFeaturedProducts = catalogProducts.slice(1, 7);
+
+  const categoryCounts = catalogProducts.reduce<Record<ProductCategory, number>>(
+    (counts, product) => {
+      counts[product.category] = (counts[product.category] ?? 0) + 1;
+      return counts;
+    },
+    { gold: 0, coins: 0, amulets: 0, jewelry: 0, watches: 0 },
+  );
+
+  // จัดลำดับหมวดเด่น 2 หมวดใหญ่ด้านบน และอีก 3 หมวดรองด้านล่างให้มีจังหวะแบบหน้าหนังสือ
+  const leadCategories = categories.slice(1, 3); // เหรียญ,ธนบัตร & พระเครื่อง
+  const secondaryCategories = [categories[4], categories[3], categories[0]]; // นาฬิกา, เครื่องประดับ, ทองคำ
 
   return (
-    <div className="antialiased min-h-screen">
+    <div className="min-h-screen bg-background text-on-background antialiased">
       <PublicNav active="home" mobileMenu searchProducts={catalogProducts} />
 
       <main>
-        <section className="relative w-full border-b border-outline-variant overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-            <div className="relative z-10 flex flex-col justify-center gap-stack-lg bg-surface px-margin-mobile md:px-margin-desktop py-16 lg:py-24 order-2 lg:order-1">
-              <div aria-hidden="true" className="pointer-events-none absolute -top-16 -left-16 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
-              <Reveal as="p" className="relative font-label-caps text-label-caps text-primary tracking-[0.2em] font-thai-support">
-                KORN &amp; COINS · ศูนย์รวมของสะสม
-              </Reveal>
-              <Reveal as="h1" className="relative font-display-lg text-display-lg-mobile md:text-display-lg text-on-surface font-thai-support max-w-xl">
-                คุณค่าที่กาลเวลาไม่อาจลดทอน
-              </Reveal>
-              <Reveal
-                as="p"
-                className="relative font-body-lg text-body-lg text-on-surface-variant max-w-md font-thai-support"
-                style={{ transitionDelay: "0.2s" }}
-              >
-                ศูนย์รวมทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหรู ผ่านการคัดสรร ตรวจสอบ และส่งต่อระหว่างนักสะสม
-              </Reveal>
-              <Reveal as="div" className="relative flex flex-wrap gap-4" style={{ transitionDelay: "0.4s" }}>
-                <Link className="btn-primary" href="#categories">
-                  เลือกชมของสะสม
-                </Link>
-                <Link className="btn-ghost" href="/contact">
-                  นัดหมายเข้าชมร้าน
-                </Link>
-              </Reveal>
-              <Reveal
-                as="div"
-                className="relative grid grid-cols-1 sm:grid-cols-3 gap-stack-md pt-stack-lg mt-stack-sm border-t border-outline-variant"
-                style={{ transitionDelay: "0.5s" }}
-              >
-                {heroHighlights.map((item) => (
-                  <div className="flex items-start gap-3" key={item.label}>
-                    <Icon name={item.icon} className="mt-0.5 shrink-0 text-primary" size={18} />
-                    <p className="font-body-md text-sm leading-6 text-on-surface-variant font-thai-support">{item.label}</p>
-                  </div>
-                ))}
-              </Reveal>
-            </div>
+        {/* 1. Opening Editorial Spread */}
+        <section className="border-b border-outline-variant bg-surface">
+          <div className="mx-auto max-w-container px-gutter py-10 md:py-16 lg:py-20">
+            <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
+              <div className="order-2 flex flex-col lg:order-1 lg:col-span-5 lg:pt-2">
+                <p className="inline-flex items-center gap-2 text-xs font-medium text-primary">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  กร เหรียญทองคำ · พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7
+                </p>
 
-            <div className="relative min-h-[380px] lg:min-h-0 order-1 lg:order-2">
-              <Image
-                priority
-                fill
-                className="object-cover object-center"
-                sizes="(min-width: 1024px) 50vw, 100vw"
-                src="/images/shop-owner.jpg"
-                alt="เจ้าของร้าน KORN & COINS นั่งอยู่ท่ามกลางเหรียญและพระเครื่องสะสม"
-              />
-              <div className="absolute inset-0 bg-gradient-to-b from-surface/70 via-transparent to-surface/20 lg:bg-gradient-to-l lg:from-transparent lg:via-transparent lg:to-surface/10" />
-              <div aria-hidden="true" className="absolute inset-0 hidden lg:block bg-gradient-to-r from-surface via-surface/0 to-transparent w-24" />
+                <h1 className="mt-4 font-display-lg text-display-lg-mobile text-on-surface md:text-display-lg">
+                  คุณค่าที่กาลเวลาไม่อาจลดทอน
+                </h1>
+
+                <p className="mt-5 max-w-md font-body-lg text-body-lg text-on-surface-variant">
+                  ร้านรับซื้อ ขาย และประเมินทองคำ เหรียญกษาปณ์ ธนบัตร พระเครื่อง เครื่องประดับโบราณ และนาฬิกาหรู คัดสรรและตรวจสอบองค์จริงโดยคุณกรและทีมงาน
+                </p>
+
+                <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                  <Link className="btn-primary" href="/products">
+                    เลือกชมแคตตาล็อก <span aria-hidden="true">→</span>
+                  </Link>
+                  <Link className="btn-ghost" href="/contact">
+                    นัดเข้าชมหน้าร้าน
+                  </Link>
+                </div>
+
+                <div className="mt-10 grid grid-cols-1 gap-5 border-t border-outline-variant pt-7 sm:grid-cols-3 lg:grid-cols-1 lg:gap-4">
+                  {housePrinciples.map((item) => (
+                    <div key={item.index} className="grid grid-cols-[28px_1fr] items-baseline gap-3">
+                      <span className="font-latin-serif italic text-base font-semibold text-primary-fixed-dim tabular-nums">
+                        {item.index}
+                      </span>
+                      <div>
+                        <p className="font-body-md text-sm font-semibold text-on-surface">{item.title}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-on-surface-variant">{item.detail}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <figure className="order-1 lg:order-2 lg:col-span-7">
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-container lg:aspect-[5/4]">
+                  <Image
+                    priority
+                    fill
+                    className="object-cover object-center"
+                    sizes="(min-width: 1024px) 58vw, 100vw"
+                    src="/images/shop-owner.jpg"
+                    alt="คุณกร เจ้าของร้าน KORN & COINS กับถาดเหรียญทองคำและพระเครื่องสะสมที่หน้าร้าน"
+                  />
+                </div>
+                <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-3 text-xs text-ink-faint">
+                  <span>คุณกร ณ โต๊ะคัดสรรเหรียญทองคำและพระเครื่องหน้าร้าน</span>
+                  <span>{shopContact.addressPlace} {shopContact.addressFloor}</span>
+                </figcaption>
+              </figure>
             </div>
           </div>
         </section>
 
-        <section id="categories" className="py-12 md:py-stack-xl px-gutter max-w-container mx-auto">
-          <div className="flex flex-col gap-4 mb-stack-lg md:flex-row md:items-end md:justify-between">
+        {/* 2. Asymmetric Department Index */}
+        <section id="categories" className="mx-auto max-w-container px-gutter py-14 md:py-20">
+          <div className="mb-10 flex flex-col justify-between gap-4 border-b border-outline-variant pb-5 md:flex-row md:items-end">
             <div>
-              <p className="font-label-caps text-label-caps text-primary">หมวดหมู่ยอดนิยม</p>
-              <h2 className="font-headline-lg text-headline-lg text-on-surface mt-2">เลือกชมคอลเลกชัน</h2>
+              <p className="text-xs font-medium text-primary-fixed-dim">หมวดหมู่สะสม</p>
+              <h2 className="mt-1.5 font-headline-lg text-headline-lg text-on-surface">เลือกชมตามประเภทชิ้นงาน</h2>
             </div>
-            <Link className="inline-flex items-center gap-2 font-label-caps text-label-caps text-primary hover:text-on-surface" href="/products">
-              ดูสินค้าทั้งหมด <span aria-hidden="true">→</span>
+            <Link
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary transition-colors hover:text-primary-container hover:underline underline-offset-4 tabular-nums"
+              href="/products"
+            >
+              ดูทั้งหมด {catalogProducts.length} รายการ <span aria-hidden="true">→</span>
             </Link>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
-            {categories.map((category) => (
-              <Reveal key={category.id} className="h-80" style={{ transitionDelay: `${category.id - 1}00ms` }}>
-                <Link className="group relative h-80 overflow-hidden block border border-outline-variant transition-colors duration-300 hover:border-primary" href={category.href}>
-                  <Image
-                    fill
-                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-                    src={category.image}
-                    alt={category.alt}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
-                  <span className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center border border-on-surface/30 bg-surface-dim/80 text-on-surface opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                    <Icon name="arrow-right" size={16} />
-                  </span>
-                  <div className="absolute bottom-0 left-0 right-0 p-6">
-                    <h3 className="font-headline-md text-headline-md text-on-surface mb-2">{category.name}</h3>
-                    <p className="font-body-md text-body-md text-on-surface-variant">{category.description}</p>
+
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+            {leadCategories.map((category, idx) => {
+              const key = categoryKeyById[category.id];
+              const count = categoryCounts[key] ?? 0;
+
+              return (
+                <Link key={category.id} className="group block" href={category.href}>
+                  <div className="relative aspect-[16/10] overflow-hidden bg-surface-container">
+                    <Image
+                      fill
+                      className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]"
+                      sizes="(min-width: 768px) 48vw, 100vw"
+                      src={category.image}
+                      alt={category.alt}
+                    />
                   </div>
+                  <div className="flex items-baseline justify-between gap-4 pt-4">
+                    <div className="flex items-baseline gap-2.5">
+                      <span className="font-latin-serif italic text-base text-primary-fixed-dim tabular-nums">
+                        0{idx + 1}
+                      </span>
+                      <h3 className="font-headline-md text-[22px] text-on-surface transition-colors group-hover:text-primary">
+                        {category.name}
+                      </h3>
+                    </div>
+                    <span className="shrink-0 text-xs text-ink-faint tabular-nums">{count} รายการ</span>
+                  </div>
+                  <p className="mt-1.5 text-sm leading-relaxed text-on-surface-variant">{category.description}</p>
                 </Link>
-              </Reveal>
-            ))}
+              );
+            })}
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-8 border-t border-outline-variant pt-10 md:grid-cols-3">
+            {secondaryCategories.map((category, idx) => {
+              const key = categoryKeyById[category.id];
+              const count = categoryCounts[key] ?? 0;
+
+              return (
+                <Link key={category.id} className="group block" href={category.href}>
+                  <div className="relative aspect-[4/3] overflow-hidden bg-surface-container">
+                    <Image
+                      fill
+                      className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]"
+                      sizes="(min-width: 768px) 31vw, 100vw"
+                      src={category.image}
+                      alt={category.alt}
+                    />
+                  </div>
+                  <div className="flex items-baseline justify-between gap-4 pt-4">
+                    <div className="flex items-baseline gap-2.5">
+                      <span className="font-latin-serif italic text-base text-primary-fixed-dim tabular-nums">
+                        0{idx + 3}
+                      </span>
+                      <h3 className="font-headline-md text-headline-md text-on-surface transition-colors group-hover:text-primary">
+                        {category.name}
+                      </h3>
+                    </div>
+                    <span className="shrink-0 text-xs text-ink-faint tabular-nums">
+                      {count > 0 ? `${count} รายการ` : "สอบถามราคา"}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-sm leading-relaxed text-on-surface-variant">{category.description}</p>
+                </Link>
+              );
+            })}
           </div>
         </section>
 
-        <section id="products" className="border-y border-outline-variant bg-surface-container-low py-12 md:py-stack-xl px-gutter">
-          <div className="max-w-container mx-auto">
-            <div className="flex flex-col gap-4 mb-stack-lg md:flex-row md:items-end md:justify-between">
+        {/* 3. Spotlight Lot + Borderless Catalog Plates */}
+        <section id="products" className="border-y border-outline-variant bg-surface-container-low py-14 md:py-20">
+          <div className="mx-auto max-w-container px-gutter">
+            <div className="mb-10 flex flex-col justify-between gap-4 border-b border-outline-variant pb-5 md:flex-row md:items-end">
               <div>
-                <p className="font-label-caps text-label-caps text-primary">KORN &amp; COINS MARKET</p>
-                <h2 className="font-headline-lg text-headline-lg text-on-surface mt-2">สินค้าที่คัดสรรไว้ให้ชม</h2>
-                <p className="font-body-md text-body-md text-on-surface-variant mt-2 max-w-2xl">ชมทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหลายรายการในสไตล์แคตตาล็อก พร้อมกดดูรายละเอียดและสอบถามทีมงานได้ทันที</p>
+                <p className="text-xs font-medium text-primary">รายการคัดสรรประจำหน้าร้าน</p>
+                <h2 className="mt-1.5 font-headline-lg text-headline-lg text-on-surface">แคตตาล็อกของสะสมล่าสุด</h2>
               </div>
-              <Link className="inline-flex items-center gap-2 font-label-caps text-label-caps text-primary hover:text-on-surface" href="/products">
-                ดูสินค้าทั้งหมด <span aria-hidden="true">→</span>
+              <Link
+                className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary transition-colors hover:text-primary-container hover:underline underline-offset-4"
+                href="/products"
+              >
+                เปิดดูแคตตาล็อกทั้งหมด <span aria-hidden="true">→</span>
               </Link>
             </div>
-            <ProductGrid products={featuredProducts} />
+
+            {spotlightProduct ? (
+              <article className="group grid grid-cols-1 items-center gap-8 pb-12 lg:grid-cols-12 lg:gap-12">
+                <Link
+                  className="relative aspect-[4/3] w-full overflow-hidden bg-surface-container lg:col-span-7 lg:aspect-[16/10]"
+                  href={`/products/${spotlightProduct.slug}`}
+                  aria-label={`ดูรายละเอียด ${spotlightProduct.name}`}
+                >
+                  <Image
+                    fill
+                    priority
+                    className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                    sizes="(min-width: 1024px) 58vw, 100vw"
+                    src={spotlightProduct.image}
+                    alt={spotlightProduct.name}
+                  />
+                </Link>
+                <div className="flex flex-col lg:col-span-5">
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <span className="flex items-center gap-2 text-ink-faint">
+                      <span className="font-latin-serif italic text-[15px] font-medium text-primary-fixed-dim">No. 01</span>
+                      <span>·</span>
+                      <span>{categoryLabels[spotlightProduct.category]}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-on-surface-variant">
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />
+                      {spotlightProduct.status}
+                    </span>
+                  </div>
+                  <Link href={`/products/${spotlightProduct.slug}`} className="mt-3 block">
+                    <h3 className="font-headline-lg text-[26px] leading-snug text-on-surface transition-colors group-hover:text-primary md:text-headline-lg">
+                      {spotlightProduct.name}
+                    </h3>
+                  </Link>
+                  <p className="mt-3 font-body-md text-on-surface-variant">{spotlightProduct.shortDescription}</p>
+                  <dl className="mt-6 grid grid-cols-2 gap-4 border-y border-outline-variant py-4 text-sm">
+                    <div>
+                      <dt className="text-xs text-ink-faint">วัสดุ</dt>
+                      <dd className="mt-0.5 font-medium text-on-surface">{spotlightProduct.material}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-ink-faint">ราคาอ้างอิง</dt>
+                      <dd className="mt-0.5 font-semibold text-primary tabular-nums">{spotlightProduct.price}</dd>
+                    </div>
+                  </dl>
+                  <div className="mt-6">
+                    <Link
+                      className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary transition-colors hover:text-primary-container hover:underline underline-offset-4"
+                      href={`/products/${spotlightProduct.slug}`}
+                    >
+                      ชมรายละเอียดและสอบถามชิ้นนี้ <span aria-hidden="true">→</span>
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            ) : null}
+
+            {gridFeaturedProducts.length > 0 ? (
+              <div className="border-t border-outline-variant pt-12">
+                <ProductGrid products={gridFeaturedProducts} startIndex={1} />
+              </div>
+            ) : null}
           </div>
         </section>
 
-        <section id="gallery" className="bg-surface-container-low py-12 md:py-stack-xl px-gutter">
-          <div className="max-w-container mx-auto">
-            <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-stack-lg items-start mb-stack-lg">
-              <Reveal className="bg-surface-container-lowest p-5 border border-outline-variant text-center">
-                <Image className="mx-auto w-36 h-36 object-contain" src="/images/brand-logo.jpg" alt="โลโก้ KORN & COINS" width={360} height={360} />
-              </Reveal>
-              <Reveal>
-                <p className="font-label-caps text-label-caps text-primary">KORN &amp; COINS</p>
-                <h2 className="font-headline-lg text-headline-lg text-on-surface mt-2">เรื่องราวจากหน้าร้านของเรา</h2>
-                <p className="font-body-lg text-body-lg text-on-surface-variant max-w-3xl mt-3">เราเชื่อว่าของสะสมที่ดีไม่ได้มีแค่ราคา แต่มีเรื่องราว ที่มา และความผูกพันของผู้คนอยู่ในทุกชิ้น</p>
-              </Reveal>
+        {/* 4. Storefront Photo Essay */}
+        <section id="gallery" className="bg-surface py-14 md:py-20">
+          <div className="mx-auto max-w-container px-gutter">
+            <div className="grid grid-cols-1 items-end gap-8 border-b border-outline-variant pb-10 lg:grid-cols-12">
+              <div className="flex items-center gap-5 lg:col-span-7">
+                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border border-outline-variant bg-surface-dim sm:h-24 sm:w-24">
+                  <Image fill sizes="96px" className="object-cover" src="/images/brand-logo.jpg" alt="โลโก้ KORN & COINS" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-primary-fixed-dim">เรื่องราวจากหน้าร้าน</p>
+                  <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">
+                    พื้นที่พูดคุยของคนรักของสะสม
+                  </h2>
+                </div>
+              </div>
+              <div className="lg:col-span-5">
+                <p className="font-body-md text-on-surface-variant">
+                  เราเชื่อว่าของสะสมที่ดีไม่ได้มีแค่ราคา แต่มีเรื่องราว ที่มา และความผูกพันของผู้คนอยู่ในทุกชิ้น แวะมาชมของจริงหรือนำมาปรึกษาที่ร้านได้เสมอ
+                </p>
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {shopGallery.map((image) => (
-                <Reveal key={image.id} className="group relative h-56 overflow-hidden bg-surface-container-lowest" style={{ transitionDelay: `${image.id * 50}ms` }}>
-                  <Image fill className="object-cover transition-transform duration-700 group-hover:scale-105" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" src={image.src} alt={image.alt} />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-4 pt-10 pb-4">
-                    <p className="font-body-md text-body-md text-on-surface">{image.caption}</p>
-                  </div>
-                </Reveal>
-              ))}
+
+            <div className="mt-10 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-12">
+              {shopGallery.map((image, idx) => {
+                const spanClass =
+                  idx === 0
+                    ? "lg:col-span-7"
+                    : idx === 1
+                      ? "lg:col-span-5"
+                      : "lg:col-span-3";
+                const ratioClass =
+                  idx === 0
+                    ? "aspect-[16/10]"
+                    : idx === 1
+                      ? "aspect-[4/3] lg:aspect-[11/10]"
+                      : "aspect-[4/3]";
+
+                return (
+                  <figure key={image.id} className={spanClass}>
+                    <div className={`relative w-full overflow-hidden bg-surface-container ${ratioClass}`}>
+                      <Image
+                        fill
+                        className="object-cover"
+                        sizes={idx < 2 ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 24vw, (min-width: 640px) 48vw, 100vw"}
+                        src={image.src}
+                        alt={image.alt}
+                      />
+                    </div>
+                    <figcaption className="mt-2.5 flex items-baseline gap-2.5 text-xs text-on-surface-variant">
+                      <span className="font-latin-serif italic text-sm text-primary-fixed-dim tabular-nums">
+                        0{idx + 1}
+                      </span>
+                      <span>{image.caption}</span>
+                    </figcaption>
+                  </figure>
+                );
+              })}
             </div>
           </div>
         </section>

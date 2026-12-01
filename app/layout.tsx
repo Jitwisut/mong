@@ -1,24 +1,28 @@
 import type { Metadata } from "next";
-import { Manrope, Noto_Sans_Thai, Playfair_Display } from "next/font/google";
+import { Cormorant_Garamond, IBM_Plex_Sans_Thai, Noto_Serif_Thai } from "next/font/google";
 import { ScrollReset } from "../components/scroll-reset";
 import { WishlistProvider } from "../components/wishlist";
 import "./globals.css";
 
-const manrope = Manrope({
+const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
-  variable: "--font-manrope",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-cormorant",
   display: "swap",
 });
 
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-playfair",
+const notoSerifThai = Noto_Serif_Thai({
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-noto-serif-thai",
   display: "swap",
 });
 
-const notoSansThai = Noto_Sans_Thai({
-  subsets: ["thai"],
-  variable: "--font-noto-thai",
+const ibmPlexSansThai = IBM_Plex_Sans_Thai({
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ibm-thai",
   display: "swap",
 });
 
@@ -38,14 +42,14 @@ function getMetadataBase() {
 
 export const metadata: Metadata = {
   metadataBase: getMetadataBase(),
-  title: "KORN & COINS | ทองคำ เหรียญ พระเครื่อง เครื่องประดับ และนาฬิกา",
-  description: "ร้าน KORN & COINS รับซื้อ ขาย ประเมิน และตรวจสอบทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหรู",
+  title: "KORN & COINS · กร เหรียญทองคำ | ทองคำ เหรียญ พระเครื่อง เครื่องประดับ และนาฬิกา",
+  description: "ร้าน KORN & COINS (กร เหรียญทองคำ) พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 รับซื้อ ขาย ประเมิน และตรวจสอบทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหรู",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="th" className="dark" data-scroll-behavior="smooth">
-      <body className={`${manrope.variable} ${playfair.variable} ${notoSansThai.variable}`}>
+    <html lang="th" data-scroll-behavior="smooth">
+      <body className={`${cormorant.variable} ${notoSerifThai.variable} ${ibmPlexSansThai.variable}`}>
         <ScrollReset />
         <WishlistProvider>{children}</WishlistProvider>
       </body>

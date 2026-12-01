@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -15,10 +15,11 @@ html {
 }
 
 body {
-  background-color: #0b1210;
-  color: #f3ecdd;
-  font-family: var(--font-noto-thai), var(--font-manrope), sans-serif;
+  background-color: #f6f2ea;
+  color: #1c1917;
+  font-family: var(--font-ibm-thai), sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 button,
@@ -33,68 +34,33 @@ button {
 }
 
 ::selection {
-  background: #b4923b;
-  color: #1b1607;
+  background: #7d1f27;
+  color: #fbf9f4;
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #efeae0;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2e3931;
-  border-radius: 3px;
+  background: #c4b8a6;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #63705f;
-}
-
-.glass-nav {
-  background: rgba(11, 18, 16, 0.72);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-bottom: 1px solid #2e3931;
+  background: #9c8f7b;
 }
 
 /*
- * Safari/WebKit has a long-standing bug where a `position: sticky` element
- * that also has `backdrop-filter` applied directly to it can visually detach
- * from the top of the viewport after the page content changes (e.g. a
- * client-side route change). The blur is moved onto an absolutely
- * positioned child (see PublicNav) and this class forces the sticky element
- * itself onto its own GPU compositing layer, which keeps WebKit from
- * recomputing its sticky offset incorrectly.
+ * Safari/WebKit sticky compositing guard
  */
 .nav-gpu {
-  /* translateZ(0) พอสำหรับบังคับให้ขึ้น compositing layer แล้ว
-     ส่วน will-change ที่ประกาศค้างไว้ตลอดเวลากินหน่วยความจำเปล่าๆ จึงเอาออก */
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
-}
-
-.lux-border {
-  border: 1px solid #2e3931;
-}
-
-.lux-border-gold {
-  border: 1px solid #b4923b;
-}
-
-.fade-in-up {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.8s ease, transform 0.8s ease;
-}
-
-.fade-in-up.visible {
-  opacity: 1;
-  transform: translateY(0);
 }
 
 @layer base {
@@ -124,61 +90,37 @@ button {
 input:focus,
 select:focus,
 textarea:focus {
+  outline: none;
   box-shadow: none !important;
-  border-bottom-color: #b4923b !important;
+  border-bottom-color: #7d1f27 !important;
 }
 
 .btn-primary {
-  @apply bg-primary text-on-primary font-label-caps text-label-caps py-4 px-8 uppercase tracking-widest hover:bg-primary-container hover:text-on-primary-container transition-colors duration-300;
+  @apply inline-flex items-center justify-center gap-2 bg-primary text-on-primary font-body-md text-sm font-medium py-3.5 px-7 hover:bg-primary-container transition-colors duration-200;
 }
 
 .btn-ghost {
-  @apply border border-outline text-on-surface font-label-caps text-label-caps py-4 px-8 uppercase tracking-widest hover:bg-surface-container-high transition-colors duration-300;
+  @apply inline-flex items-center justify-center gap-2 border border-on-surface/30 text-on-surface font-body-md text-sm font-medium py-3.5 px-7 hover:border-primary hover:text-primary transition-colors duration-200;
 }
 
 .input-minimal {
   border: none;
-  border-bottom: 1px solid #2e3931;
+  border-bottom: 1px solid #d9d0c1;
   border-radius: 0;
   background: transparent;
   padding-left: 0;
   padding-right: 0;
-  /* เดิมสูงแค่ ~25px กดยากบนมือถือ เพิ่มระยะบน-ล่างให้แตะได้สบายโดยยังคงเส้นใต้แบบเดิม */
   padding-top: 0.625rem;
   padding-bottom: 0.625rem;
 }
 
 .input-minimal:focus {
   box-shadow: none;
-  border-bottom-color: #b4923b;
+  border-bottom-color: #7d1f27;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.8s ease-out forwards;
-}
-
-.delay-100 {
-  animation-delay: 100ms;
-}
-
-.delay-200 {
-  animation-delay: 200ms;
-}
-
-.delay-300 {
-  animation-delay: 300ms;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {

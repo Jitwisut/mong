@@ -30,7 +30,6 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
     [images],
   );
 
-  // Reset the play overlay whenever a different gallery item is selected.
   useEffect(() => {
     setIsPlaying(false);
   }, [selectedImage]);
@@ -95,10 +94,8 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
   const currentZoomPosition = zoomableIndices.indexOf(selectedImage);
 
   return (
-    <div className="lg:col-span-7 flex flex-col gap-stack-sm relative">
-      <div
-        className="w-full bg-surface-container-low aspect-[4/3] sm:aspect-square md:aspect-[4/5] lg:aspect-square flex items-center justify-center overflow-hidden border border-transparent hover:border-outline-variant transition-colors duration-500 group relative"
-      >
+    <div className="lg:col-span-7 flex flex-col gap-3 relative">
+      <div className="group relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-surface-container sm:aspect-square md:aspect-[5/4] lg:aspect-square">
         {isVideo(activeImage) ? (
           <>
             <video
@@ -120,12 +117,12 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
                 type="button"
                 aria-label={`เล่นวิดีโอ ${title}`}
                 onClick={startVideo}
-                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-dim/35 text-on-surface transition-colors hover:bg-surface-dim/20"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-dim/30 text-on-primary transition-colors hover:bg-surface-dim/20"
               >
-                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-dim/80 text-on-surface">
-                  <Icon name="play-circle" size={40} />
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-dim/85 text-on-primary">
+                  <Icon name="play-circle" size={38} />
                 </span>
-                <span className="font-label-caps text-label-caps">เล่นวิดีโอ</span>
+                <span className="bg-surface-dim/80 px-3 py-1 text-xs font-medium text-on-primary">เล่นวิดีโอ</span>
               </button>
             )}
           </>
@@ -139,57 +136,62 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
             <Image
               priority
               fill
-              className="object-contain w-full h-full p-4 group-hover:scale-105 transition-transform duration-700 ease-out"
+              className="h-full w-full object-contain p-4 transition-transform duration-700 ease-out group-hover:scale-[1.03]"
               sizes="(min-width: 1024px) 58vw, 100vw"
               src={activeImage.src}
               alt={`${title}: ${activeImage.alt}`}
             />
-            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
-            <span className="absolute bottom-4 right-4 flex items-center gap-2 bg-surface-dim/85 text-on-surface px-3 py-2 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100 transition-opacity duration-300">
-              <Icon name="search" size={16} />
-              <span className="font-label-caps text-label-caps">ขยายภาพ</span>
+            <span className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 border border-outline-variant bg-surface-container-lowest/95 px-3 py-2 text-xs font-medium text-on-surface transition-colors group-hover:border-primary group-hover:text-primary">
+              <Icon name="search" size={14} />
+              <span>ขยายภาพ</span>
             </span>
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-5 gap-stack-sm" aria-label="เลือกรูปภาพและวิดีโอสินค้า">
-        {images.map((image, index) => (
-          <button
-            key={image.id}
-            aria-label={`${isVideo(image) ? "ดูวิดีโอที่" : "ดูรูปที่"} ${index + 1}`}
-            aria-pressed={selectedImage === index}
-            className={`relative bg-surface-container-low aspect-square border ${selectedImage === index ? "border-primary" : "border-transparent hover:border-outline-variant"} cursor-pointer overflow-hidden group`}
-            onClick={() => setSelectedImage(index)}
-            type="button"
-          >
-            <Image
-              priority={index === 0}
-              fill
-              className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
-              sizes="(min-width: 1024px) 12vw, 20vw"
-              src={isVideo(image) ? image.poster ?? image.src : image.src}
-              alt={image.alt}
-            />
-            {isVideo(image) ? (
-              <span className="absolute inset-0 flex items-center justify-center bg-surface-dim/30 text-on-surface">
-                <Icon name="play-circle" size={26} />
-              </span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+      <p className="text-xs text-ink-faint">{activeImage.alt}</p>
+
+      {images.length > 1 ? (
+        <div className="mt-1 grid grid-cols-5 gap-2.5" aria-label="เลือกรูปภาพและวิดีโอสินค้า">
+          {images.map((image, index) => (
+            <button
+              key={image.id}
+              aria-label={`${isVideo(image) ? "ดูวิดีโอที่" : "ดูรูปที่"} ${index + 1}`}
+              aria-pressed={selectedImage === index}
+              className={`group relative aspect-square cursor-pointer overflow-hidden border bg-surface-container transition-colors ${
+                selectedImage === index ? "border-primary" : "border-transparent hover:border-outline"
+              }`}
+              onClick={() => setSelectedImage(index)}
+              type="button"
+            >
+              <Image
+                priority={index === 0}
+                fill
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                sizes="(min-width: 1024px) 12vw, 20vw"
+                src={isVideo(image) ? image.poster ?? image.src : image.src}
+                alt={image.alt}
+              />
+              {isVideo(image) ? (
+                <span className="absolute inset-0 flex items-center justify-center bg-surface-dim/35 text-on-primary">
+                  <Icon name="play-circle" size={24} />
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {lightboxOpen && !isVideo(activeImage) ? (
         <div
           aria-label={`ภาพขยาย ${title}`}
           aria-modal="true"
-          className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-black/90 p-4 md:p-8"
+          className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-surface-dim/95 p-4 md:p-8"
           onClick={closeLightbox}
           role="dialog"
         >
           <div className="flex w-full max-w-5xl items-center justify-between gap-4 pb-3" onClick={(event) => event.stopPropagation()}>
-            <p className="font-label-caps text-label-caps text-on-surface-variant">
+            <p className="text-xs text-[#D9D0C1] tabular-nums">
               {zoomableIndices.length > 1 && currentZoomPosition >= 0
                 ? `${currentZoomPosition + 1} / ${zoomableIndices.length} · `
                 : ""}
@@ -197,7 +199,7 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
             </p>
             <button
               aria-label="ปิดภาพขยาย"
-              className="flex h-11 w-11 shrink-0 items-center justify-center border border-outline-variant bg-surface-container-lowest text-on-surface transition-colors hover:border-primary hover:text-primary"
+              className="flex h-11 w-11 shrink-0 items-center justify-center border border-white/20 bg-white/10 text-[#F6F2EA] transition-colors hover:border-white/60 hover:bg-white/20"
               onClick={closeLightbox}
               type="button"
             >
@@ -206,7 +208,7 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
           </div>
 
           <div
-            className="relative flex h-[75vh] w-full max-w-5xl items-center justify-center border border-outline-variant bg-surface-container-lowest"
+            className="relative flex h-[76vh] w-full max-w-5xl items-center justify-center border border-white/15 bg-[#12100E]"
             onClick={(event) => event.stopPropagation()}
           >
             <Image
@@ -220,7 +222,7 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
               <>
                 <button
                   aria-label="ภาพก่อนหน้า"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center border border-outline-variant bg-surface-dim/85 text-on-surface transition-colors hover:border-primary hover:text-primary"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center border border-white/25 bg-black/60 text-[#F6F2EA] transition-colors hover:border-white"
                   onClick={() => stepLightbox(-1)}
                   type="button"
                 >
@@ -228,7 +230,7 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
                 </button>
                 <button
                   aria-label="ภาพถัดไป"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center border border-outline-variant bg-surface-dim/85 text-on-surface transition-colors hover:border-primary hover:text-primary"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center border border-white/25 bg-black/60 text-[#F6F2EA] transition-colors hover:border-white"
                   onClick={() => stepLightbox(1)}
                   type="button"
                 >

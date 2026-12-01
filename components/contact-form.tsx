@@ -12,7 +12,6 @@ export function ContactForm() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // React ตั้ง event.currentTarget เป็น null หลัง handler จบ จึงต้องเก็บฟอร์มไว้ก่อน await
     const form = event.currentTarget;
     const formData = new FormData(form);
     const name = String(formData.get("name") ?? "").trim();
@@ -56,25 +55,45 @@ export function ContactForm() {
   };
 
   return (
-    <section className="lg:col-span-7 bg-surface-container-lowest p-stack-lg border border-outline-variant animate-fade-in opacity-0 delay-100">
-      <h2 className="font-headline-lg text-headline-lg text-on-background mb-stack-lg border-b border-outline-variant pb-stack-sm">ติดต่อทีมงาน</h2>
-      <form className="space-y-stack-lg" onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter">
-          <div className="relative group">
-            <label className="font-label-caps text-label-caps text-on-surface-variant absolute -top-4 left-0 transition-all group-focus-within:text-primary" htmlFor="contact-name">ชื่อ</label>
-            <input required className="input-minimal w-full font-body-md text-body-md text-on-background mt-2 focus:ring-0" id="contact-name" name="name" placeholder="เช่น คุณกมล" type="text" />
+    <section className="lg:col-span-7 border border-outline-variant bg-surface-container-lowest p-6 md:p-10">
+      <p className="text-xs font-medium text-primary">ฝากข้อความถึงหน้าร้าน</p>
+      <h2 className="mt-1 border-b border-outline-variant pb-4 font-headline-lg text-headline-lg text-on-surface">
+        ส่งข้อความหาทีมงาน
+      </h2>
+
+      <form className="mt-7 space-y-6" onSubmit={handleSubmit}>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div>
+            <label className="block text-xs font-medium text-on-surface-variant" htmlFor="contact-name">ชื่อผู้ติดต่อ</label>
+            <input
+              required
+              className="input-minimal mt-1 w-full font-body-md text-body-md text-on-surface placeholder:text-ink-faint focus:ring-0"
+              id="contact-name"
+              name="name"
+              placeholder="เช่น คุณกมล"
+              type="text"
+            />
           </div>
-          <div className="relative group">
-            <label className="font-label-caps text-label-caps text-on-surface-variant absolute -top-4 left-0 transition-all group-focus-within:text-primary" htmlFor="contact-email">อีเมล</label>
-            <input required className="input-minimal w-full font-body-md text-body-md text-on-background mt-2 focus:ring-0" id="contact-email" name="email" placeholder="เช่น hello@example.com" type="email" />
+          <div>
+            <label className="block text-xs font-medium text-on-surface-variant" htmlFor="contact-email">อีเมล</label>
+            <input
+              required
+              className="input-minimal mt-1 w-full font-body-md text-body-md text-on-surface placeholder:text-ink-faint focus:ring-0"
+              id="contact-email"
+              name="email"
+              placeholder="เช่น hello@example.com"
+              type="email"
+            />
           </div>
         </div>
 
-        <div className="relative group mt-stack-lg">
-          <label className="font-label-caps text-label-caps text-on-surface-variant absolute -top-4 left-0 transition-all group-focus-within:text-primary" htmlFor="inquiry-type">หัวข้อที่ต้องการติดต่อ</label>
+        <div className="relative">
+          <label className="block text-xs font-medium text-on-surface-variant" htmlFor="inquiry-type">หัวข้อที่ต้องการติดต่อ</label>
           <select
             required
-            className={`input-minimal w-full font-body-md text-body-md mt-2 focus:ring-0 appearance-none bg-transparent pb-2 ${inquiryType ? "text-on-background" : "text-on-surface-variant"}`}
+            className={`input-minimal mt-1 w-full appearance-none bg-transparent pr-8 font-body-md text-body-md focus:ring-0 ${
+              inquiryType ? "text-on-surface" : "text-ink-faint"
+            }`}
             id="inquiry-type"
             name="inquiry"
             value={inquiryType}
@@ -87,31 +106,48 @@ export function ContactForm() {
             <option value="visit">นัดหมายเข้าชมร้าน</option>
             <option value="general">สอบถามทั่วไป</option>
           </select>
-          <div className="absolute right-0 bottom-2 pointer-events-none text-outline"><Icon name="chevron-down" size={16} /></div>
+          <div className="pointer-events-none absolute bottom-3 right-0 text-ink-faint">
+            <Icon name="chevron-down" size={16} />
+          </div>
         </div>
 
-        <div className="relative group mt-stack-lg">
-          <label className="font-label-caps text-label-caps text-on-surface-variant absolute -top-4 left-0 transition-all group-focus-within:text-primary" htmlFor="contact-message">ข้อความ</label>
-          <textarea required className="input-minimal w-full font-body-md text-body-md text-on-background mt-2 focus:ring-0 resize-none" id="contact-message" name="message" placeholder="ระบุรุ่นหรือรายละเอียดที่ต้องการสอบถาม" rows={4} />
+        <div>
+          <label className="block text-xs font-medium text-on-surface-variant" htmlFor="contact-message">รายละเอียด</label>
+          <textarea
+            required
+            className="input-minimal mt-1 w-full resize-none font-body-md text-body-md text-on-surface placeholder:text-ink-faint focus:ring-0"
+            id="contact-message"
+            name="message"
+            placeholder="ระบุรุ่น สภาพ หรือวันที่ต้องการนัดเข้าชมร้าน"
+            rows={4}
+          />
         </div>
 
         {error ? (
-          <div className="border-l-2 border-error pl-4 font-body-md text-sm text-error" role="alert">
+          <div className="border-l-2 border-error bg-error-container px-4 py-3 font-body-md text-sm text-on-error-container" role="alert">
             <p>{error.message}</p>
             {error.showFallbackContact ? (
-              <p className="mt-2 text-on-surface-variant">
+              <p className="mt-2 text-xs text-on-surface-variant">
                 ติดต่อร้านโดยตรงได้ที่{" "}
-                <a className="text-primary underline" href={shopContact.phoneHref}>{shopContact.phone}</a>
+                <a className="font-medium text-primary underline" href={shopContact.phoneHref}>{shopContact.phone}</a>
                 {" "}หรือ{" "}
-                <a className="text-primary underline" href={shopContact.emailHref}>{shopContact.email}</a>
+                <a className="font-medium text-primary underline" href={shopContact.emailHref}>{shopContact.email}</a>
               </p>
             ) : null}
           </div>
         ) : null}
+
         {submitted ? (
-          <p className="flex items-center gap-2 font-body-md text-sm text-primary" role="status"><Icon name="check" size={18} /> ส่งข้อความเรียบร้อยแล้ว ทีมงานจะติดต่อกลับโดยเร็วที่สุด</p>
+          <p className="flex items-center gap-2 border-l-2 border-tertiary bg-tertiary-container px-4 py-3 font-body-md text-sm text-on-tertiary-container" role="status">
+            <Icon name="check" size={18} /> ส่งข้อความเรียบร้อยแล้ว ทีมงานจะติดต่อกลับโดยเร็วที่สุด
+          </p>
         ) : null}
-        <button className="mt-stack-lg px-8 py-4 bg-primary text-on-primary font-label-caps text-label-caps tracking-widest hover:bg-primary-container hover:text-on-primary-container transition-colors duration-300 rounded-none w-full md:w-auto inline-flex items-center justify-center gap-2 disabled:cursor-wait disabled:opacity-60" disabled={isSending} type="submit">
+
+        <button
+          className="btn-primary w-full md:w-auto disabled:cursor-wait disabled:opacity-60"
+          disabled={isSending}
+          type="submit"
+        >
           {isSending ? "กำลังส่ง..." : "ส่งข้อความ"} <Icon name="send" size={16} />
         </button>
       </form>
