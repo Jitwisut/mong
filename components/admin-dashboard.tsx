@@ -43,11 +43,11 @@ const sectionLabels: Record<AdminSection, string> = {
 };
 
 const sectionDescriptions: Record<AdminSection, string> = {
-  overview: "จัดการร้านค้าและตรวจสอบรายการจากพื้นที่เดียว",
-  "add-item": "เพิ่มข้อมูลของสะสมเข้าสู่รายการเพื่อให้ทีมงานตรวจสอบ",
-  inventory: "ดูรายการสินค้าที่แสดงอยู่ในแคตตาล็อกปัจจุบัน",
-  sales: "ติดตามคำถาม การนัดหมาย และรายการที่รอการตรวจสอบ",
-  settings: "จัดการข้อมูลร้านค้าที่ใช้ในแผงผู้ดูแล",
+  overview: "จัดการแคตตาล็อกและตรวจสอบข้อความลูกค้าจากพื้นที่เดียว",
+  "add-item": "เพิ่มข้อมูลของสะสมเข้าสู่แคตตาล็อกหน้าร้าน",
+  inventory: "ตรวจสอบและจัดการรายการสินค้าที่แสดงอยู่บนเว็บ",
+  sales: "ติดตามข้อความสอบถามและการนัดหมายเข้าชมหน้าร้าน",
+  settings: "ดูและเตรียมข้อมูลติดต่อประจำร้าน",
 };
 
 const sidebarItems: Array<{ label: string; section: AdminSection; icon: IconName }> = [
@@ -264,11 +264,20 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
   return (
     <div className="min-h-screen flex flex-col bg-background font-body-md text-on-background antialiased md:flex-row">
       <aside className="hidden w-64 flex-shrink-0 flex-col border-r border-outline-variant bg-surface-container-low md:flex">
-        <div className="border-b border-outline-variant p-gutter">
-          <h1 className="font-display-lg text-headline-md tracking-tight text-primary">KORN &amp; COINS</h1>
-          <p className="mt-2 font-label-caps text-label-caps text-on-surface-variant">พื้นที่ผู้ดูแล</p>
+        <div className="border-b border-outline-variant px-5 py-5">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="relative h-9 w-9 overflow-hidden rounded-full border border-outline-variant bg-surface-dim shrink-0">
+              <Image fill sizes="36px" className="object-cover" src="/images/brand-logo.jpg" alt="ตรา KORN & COINS" />
+            </span>
+            <span>
+              <span className="block font-latin-serif text-lg font-semibold tracking-[0.04em] text-on-surface">
+                KORN &amp; COINS
+              </span>
+              <span className="block text-[11px] text-ink-faint">ระบบจัดการหน้าร้าน</span>
+            </span>
+          </Link>
         </div>
-        <nav aria-label="เมนูผู้ดูแล" className="flex-1 space-y-1 p-3">
+        <nav aria-label="เมนูผู้ดูแล" className="flex-1 space-y-0.5 p-3">
           {sidebarItems.map((item) => {
             const isActive = activeSection === item.section;
 
@@ -276,28 +285,28 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
               <button
                 key={item.section}
                 aria-current={isActive ? "page" : undefined}
-                className={`group flex w-full items-center gap-3 border-l-2 py-2.5 pl-4 pr-3 text-left font-body-md text-body-md transition-colors ${
+                className={`group flex min-h-11 w-full items-center gap-3 border-l-2 py-2.5 pl-4 pr-3 text-left text-sm transition-colors ${
                   isActive
-                    ? "border-primary bg-surface-container text-primary font-semibold"
-                    : "border-transparent text-on-surface-variant hover:border-outline-variant hover:bg-surface-container hover:text-primary"
+                    ? "border-primary bg-surface-container-lowest font-semibold text-primary"
+                    : "border-transparent text-on-surface-variant hover:border-outline hover:bg-surface-container hover:text-on-surface"
                 }`}
                 onClick={() => selectSection(item.section)}
                 type="button"
               >
-                <Icon name={item.icon} className={isActive ? "text-primary" : "transition-colors group-hover:text-primary"} size={20} />
+                <Icon name={item.icon} className={isActive ? "text-primary" : "text-ink-faint transition-colors group-hover:text-on-surface"} size={18} />
                 {item.label}
               </button>
             );
           })}
         </nav>
-        <div className="mt-auto border-t border-outline-variant p-gutter">
+        <div className="mt-auto border-t border-outline-variant p-5">
           <div className="flex items-center gap-3">
-            <div className="relative h-10 w-10 overflow-hidden rounded-full border border-outline-variant bg-surface-container-high">
+            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-outline-variant bg-surface-container">
               <Image fill className="object-cover" sizes="40px" src="/images/shop-owner.jpg" alt="เจ้าของร้าน KORN & COINS" />
             </div>
-            <div>
-              <p className="font-body-md text-body-md font-semibold text-on-surface">ทีมงาน KORN &amp; COINS</p>
-              <Link className="font-label-caps text-label-caps text-on-surface-variant hover:text-primary" href="/contact">ติดต่อทีมงาน</Link>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-on-surface">ทีมงาน กร เหรียญทองคำ</p>
+              <Link className="text-xs text-primary hover:underline underline-offset-4" href="/">เปิดดูหน้าร้าน →</Link>
             </div>
           </div>
         </div>
@@ -317,8 +326,8 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
           showListingActions={activeSection === "add-item"}
           title={sectionLabels[activeSection]}
         />
-        <div className="flex-1 overflow-y-auto p-gutter md:p-margin-desktop">
-          <div className="mx-auto max-w-5xl pb-stack-xl">
+        <div className="flex-1 overflow-y-auto p-gutter md:p-10">
+          <div className="mx-auto max-w-5xl pb-16">
             {activeSection === "overview" ? <AdminOverview onSelect={selectSection} products={catalogItems} databaseConfigured={databaseConfigured} /> : null}
             {activeSection === "add-item" ? (
               <AdminAddItemPanel
@@ -363,46 +372,52 @@ function AdminOverview({
   const watchCount = products.filter((product) => product.category === "watches").length;
 
   return (
-    <section className="space-y-stack-lg" id="overview">
-      <div>
-        <p className="font-label-caps text-label-caps tracking-widest text-primary">KORN &amp; COINS CONTROL ROOM</p>
-        <h2 className="mt-2 font-display-lg text-display-lg-mobile text-on-surface md:text-display-lg">ภาพรวมร้านค้า</h2>
-        <p className="mt-3 max-w-2xl font-body-lg text-body-lg leading-7 text-on-surface-variant">เลือกเมนูด้านซ้ายเพื่อจัดการรายการสินค้า ดูข้อมูลการขาย หรือแก้ไขข้อมูลร้านค้าได้ทันที</p>
+    <section className="space-y-8" id="overview">
+      <div className="border-b border-outline-variant pb-5">
+        <p className="text-xs font-medium text-primary">สรุปข้อมูลร้าน</p>
+        <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">ภาพรวมร้านค้า</h2>
+        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">เลือกเมนูด้านซ้ายเพื่อเพิ่มสินค้า จัดการคลังแคตตาล็อก หรือดูแลข้อความสอบถามจากลูกค้า</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        <AdminStat icon="inventory" label="รายการทั้งหมด" value={products.length} detail="รายการในแคตตาล็อก" />
-        <AdminStat icon="shield" label="ทองคำ" value={goldCount} detail="รายการพร้อมชม" />
-        <AdminStat icon="tag" label="เหรียญ,ธนบัตร" value={coinCount} detail="รายการพร้อมชม" />
-        <AdminStat icon="landmark" label="พระเครื่อง" value={amuletCount} detail="รายการพร้อมชม" />
-        <AdminStat icon="images" label="เครื่องประดับ" value={jewelryCount} detail="รายการพร้อมชม" />
-        <AdminStat icon="history" label="นาฬิกา" value={watchCount} detail="รายการพร้อมชม" />
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <AdminStat icon="inventory" label="ทั้งหมด" value={products.length} detail="รายการในเว็บ" />
+        <AdminStat icon="shield" label="ทองคำ" value={goldCount} detail="พร้อมชม" />
+        <AdminStat icon="tag" label="เหรียญ,ธนบัตร" value={coinCount} detail="พร้อมชม" />
+        <AdminStat icon="landmark" label="พระเครื่อง" value={amuletCount} detail="พร้อมชม" />
+        <AdminStat icon="images" label="เครื่องประดับ" value={jewelryCount} detail="พร้อมชม" />
+        <AdminStat icon="history" label="นาฬิกา" value={watchCount} detail="พร้อมชม" />
       </div>
 
-      <div className="grid grid-cols-1 gap-gutter lg:grid-cols-2">
-        <div className="border border-outline-variant bg-surface-container-lowest p-stack-lg">
-          <div className="flex items-center gap-3">
-            <Icon name="inventory" className="text-primary" size={24} />
-            <h3 className="font-headline-md text-headline-md text-on-surface">ทางลัดสำหรับผู้ดูแล</h3>
-          </div>
-          <div className="mt-stack-md grid gap-3 sm:grid-cols-2">
-            <button className="flex items-center justify-between border border-outline-variant p-4 text-left font-body-md text-on-surface transition-colors hover:border-primary hover:text-primary" onClick={() => onSelect("add-item")} type="button">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="border border-outline-variant bg-surface-container-lowest p-6">
+          <h3 className="font-headline-md text-headline-md text-on-surface">ทางลัดใช้งานบ่อย</h3>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <button
+              className="flex min-h-11 items-center justify-between border border-outline-variant bg-surface px-4 py-3 text-left text-sm font-medium text-on-surface transition-colors hover:border-primary hover:text-primary"
+              onClick={() => onSelect("add-item")}
+              type="button"
+            >
               เพิ่มสินค้าใหม่ <Icon name="arrow-right" size={16} />
             </button>
-            <button className="flex items-center justify-between border border-outline-variant p-4 text-left font-body-md text-on-surface transition-colors hover:border-primary hover:text-primary" onClick={() => onSelect("inventory")} type="button">
+            <button
+              className="flex min-h-11 items-center justify-between border border-outline-variant bg-surface px-4 py-3 text-left text-sm font-medium text-on-surface transition-colors hover:border-primary hover:text-primary"
+              onClick={() => onSelect("inventory")}
+              type="button"
+            >
               เปิดรายการสินค้า <Icon name="arrow-right" size={16} />
             </button>
           </div>
         </div>
-        <div className="border border-outline-variant bg-surface-container p-stack-lg">
-          <div className="flex items-center gap-3">
-            <Icon name="shield-check" className="text-primary" size={24} />
-            <h3 className="font-headline-md text-headline-md text-on-surface">สถานะระบบ</h3>
-          </div>
-          <ul className="mt-stack-md space-y-3 font-body-md text-on-surface-variant">
-            <li className="flex items-center gap-2"><Icon name="check" className="text-tertiary" size={17} /> PIN ผู้ดูแลทำงานอยู่</li>
-            <li className="flex items-center gap-2"><Icon name="check" className="text-tertiary" size={17} /> แคตตาล็อกสินค้าออนไลน์พร้อมใช้งาน</li>
-            <li className="flex items-center gap-2"><Icon name="check" className="text-tertiary" size={17} /> {databaseConfigured ? "ตั้งค่า PostgreSQL แล้ว" : "ใช้ข้อมูลตัวอย่างจนกว่าจะตั้งค่า PostgreSQL"}</li>
+
+        <div className="border border-outline-variant bg-surface-container-lowest p-6">
+          <h3 className="font-headline-md text-headline-md text-on-surface">สถานะการทำงาน</h3>
+          <ul className="mt-4 space-y-2.5 text-sm text-on-surface-variant">
+            <li className="flex items-center gap-2.5"><Icon name="check" className="text-tertiary shrink-0" size={16} /> ระบบยืนยันตัวตนด้วย PIN ทำงานปกติ</li>
+            <li className="flex items-center gap-2.5"><Icon name="check" className="text-tertiary shrink-0" size={16} /> หน้าแคตตาล็อกสาธารณะพร้อมแสดงผล</li>
+            <li className="flex items-center gap-2.5">
+              <Icon name="check" className={databaseConfigured ? "text-tertiary shrink-0" : "text-primary-fixed-dim shrink-0"} size={16} />
+              {databaseConfigured ? "เชื่อมต่อฐานข้อมูล PostgreSQL แล้ว" : "แสดงข้อมูลตัวอย่าง (ยังไม่ได้ตั้งค่า PostgreSQL)"}
+            </li>
           </ul>
         </div>
       </div>
@@ -412,15 +427,13 @@ function AdminOverview({
 
 function AdminStat({ icon, label, value, detail }: { icon: IconName; label: string; value: number; detail: string }) {
   return (
-    <div className="border border-outline-variant bg-surface-container-lowest p-5">
-      <div className="flex items-start justify-between">
-        <p className="font-label-caps text-label-caps tracking-widest text-on-surface-variant">{label}</p>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-primary/30 bg-primary/10 text-primary">
-          <Icon name={icon} size={16} />
-        </span>
+    <div className="border border-outline-variant bg-surface-container-lowest p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-on-surface-variant">{label}</p>
+        <Icon name={icon} size={15} className="text-primary-fixed-dim shrink-0" />
       </div>
-      <p className="mt-3 font-display-lg text-display-lg-mobile text-primary">{value}</p>
-      <p className="mt-1 font-body-md text-sm text-on-surface-variant">{detail}</p>
+      <p className="mt-2 font-latin-serif text-3xl font-semibold text-on-surface tabular-nums">{value}</p>
+      <p className="mt-0.5 text-xs text-ink-faint">{detail}</p>
     </div>
   );
 }
@@ -462,7 +475,6 @@ function AdminAddItemPanel({
     return () => onSubmittingChange(false);
   }, [isSubmitting, onSubmittingChange]);
 
-  // กู้คืนข้อมูลร่างจาก localStorage เมื่อเปิดหน้าเพิ่มรายการใหม่
   useEffect(() => {
     const stored = readStoredDraft();
     if (stored) {
@@ -609,26 +621,26 @@ function AdminAddItemPanel({
   };
 
   return (
-    <section className="space-y-stack-xl" id="add-item">
-      <div>
-        <p className="font-label-caps text-label-caps tracking-widest text-primary">รายการใหม่</p>
-        <h2 className="mt-2 font-headline-lg text-headline-lg text-on-surface">เพิ่มข้อมูลของสะสม</h2>
-        <p className="mt-2 max-w-2xl font-body-md leading-7 text-on-surface-variant">กรอกข้อมูลและเตรียมรูปภาพ จากนั้นกดเผยแพร่เพื่อบันทึกสินค้าเข้าสู่ PostgreSQL</p>
+    <section className="space-y-8" id="add-item">
+      <div className="border-b border-outline-variant pb-5">
+        <p className="text-xs font-medium text-primary">ลงรายการสะสมใหม่</p>
+        <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">เพิ่มข้อมูลของสะสม</h2>
+        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">กรอกข้อมูลและแนบรูปภาพสินค้า จากนั้นกดบันทึกเพื่อเผยแพร่ลงแคตตาล็อกหน้าร้าน</p>
       </div>
 
       {!databaseConfigured ? (
-        <p className="border-l-2 border-error px-4 py-3 font-body-md text-sm leading-6 text-on-surface-variant" role="alert">
+        <p className="border-l-2 border-error bg-error-container px-4 py-3 text-sm text-on-error-container" role="alert">
           ยังไม่ได้ตั้งค่า <code>DATABASE_URL</code> ระบบจึงยังอัปโหลดรูปและบันทึกสินค้าใหม่ไม่ได้
         </p>
       ) : null}
 
       {restoredFromTime ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-primary/40 bg-primary/10 px-4 py-3" role="status">
-          <p className="font-body-md text-sm text-on-surface">
-            กำลังใช้งานข้อมูลร่างที่บันทึกไว้เมื่อ <span className="font-semibold text-primary">{restoredFromTime}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-outline bg-surface-container-lowest px-4 py-3" role="status">
+          <p className="text-sm text-on-surface">
+            กำลังใช้งานข้อมูลร่างที่บันทึกไว้เมื่อ <span className="font-semibold text-primary tabular-nums">{restoredFromTime}</span>
           </p>
           <button
-            className="inline-flex min-h-10 items-center border border-outline px-3 py-1 font-label-caps text-label-caps text-on-surface transition-colors hover:border-error hover:text-error"
+            className="inline-flex min-h-10 items-center border border-outline px-3 py-1 text-xs font-medium text-on-surface transition-colors hover:border-error hover:text-error"
             onClick={resetDraft}
             type="button"
           >
@@ -637,9 +649,9 @@ function AdminAddItemPanel({
         </div>
       ) : null}
 
-      <form ref={formRef} className="space-y-stack-xl" onSubmit={submitProduct}>
+      <form ref={formRef} className="space-y-10 border border-outline-variant bg-surface-container-lowest p-6 md:p-10" onSubmit={submitProduct}>
         <FormSection icon="category" title="01. การจัดหมวดหมู่">
-          <div className="grid grid-cols-1 gap-gutter pt-stack-sm md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 pt-2 md:grid-cols-2">
             <SelectField
               id="category"
               label="หมวดหมู่หลัก"
@@ -661,7 +673,7 @@ function AdminAddItemPanel({
         </FormSection>
 
         <FormSection icon="images" title="02. รูปภาพสินค้า" aside="ภาพหลักจำเป็นต้องมี">
-          <div className="grid grid-cols-2 gap-4 pt-stack-sm sm:h-[400px] sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-4 pt-2 sm:h-[380px] sm:grid-cols-3">
             <UploadArea
               className="col-span-2 min-h-[220px] sm:row-span-2 sm:min-h-0"
               detail="JPEG, PNG หรือ WebP"
@@ -693,15 +705,15 @@ function AdminAddItemPanel({
               value={draft.galleryTwo}
             />
           </div>
-          <p className="mt-stack-md font-body-md text-sm leading-6 text-on-surface-variant">กดที่กรอบเพื่อเลือกไฟล์จากเครื่อง ระบบจะย่อขนาดภาพให้อัตโนมัติแล้วอัปโหลดทันที รอจนขึ้นว่า &ldquo;อัปโหลดแล้ว&rdquo; ก่อนกดบันทึก</p>
+          <p className="mt-3 text-xs leading-6 text-ink-faint">กดที่กรอบเพื่อเลือกไฟล์ ระบบจะย่อขนาดให้อัตโนมัติแล้วอัปโหลดทันที รอจนขึ้นว่า &ldquo;อัปโหลดแล้ว&rdquo; ก่อนกดบันทึก</p>
         </FormSection>
 
         <FormSection icon="info" title="03. รายละเอียดวัตถุสะสม">
-          <div className="space-y-stack-md pt-stack-sm">
+          <div className="space-y-6 pt-2">
             <TextField id="title" label="ชื่อรายการ" large onChange={(value) => updateField("title", value)} placeholder="เช่น เหรียญทองคำรุ่นหายาก" required value={draft.title} />
             <TextField id="slug" label="Slug สำหรับ URL" onChange={(value) => updateField("slug", value)} placeholder="เช่น phra-somdej-รุ่นพิเศษ" required value={draft.slug} />
-            <TextField id="shortDescription" label="คำอธิบายสั้น" onChange={(value) => updateField("shortDescription", value)} placeholder="ข้อความสั้นสำหรับการ์ดสินค้า" value={draft.shortDescription} />
-            <div className="grid grid-cols-1 gap-gutter md:grid-cols-3">
+            <TextField id="shortDescription" label="คำอธิบายสั้น" onChange={(value) => updateField("shortDescription", value)} placeholder="ข้อความสั้นสำหรับแสดงในแคตตาล็อก" value={draft.shortDescription} />
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
               <TextField id="year" label="ยุค / ปี" onChange={(value) => updateField("year", value)} placeholder="เช่น พ.ศ. 2500" value={draft.year} />
               <TextField id="material" label="วัสดุหลัก" onChange={(value) => updateField("material", value)} placeholder="เช่น ทองคำ 96.5%" value={draft.material} />
               <SelectField id="condition" label="สภาพสินค้า" onChange={(value) => updateField("condition", value)} options={["ใหม่ / ไม่ผ่านการใช้งาน", "ดีเยี่ยม", "ดีตามอายุ", "ต้องบูรณะ"]} placeholder="เลือกสภาพสินค้า..." value={draft.condition} />
@@ -710,22 +722,22 @@ function AdminAddItemPanel({
         </FormSection>
 
         <FormSection icon="history" title="04. ที่มาและประวัติ">
-          <div className="relative pt-stack-sm">
-            <label className="absolute left-0 top-0 font-label-caps text-label-caps text-on-surface-variant" htmlFor="description">รายละเอียดและเรื่องราวของชิ้นงาน</label>
+          <div className="pt-2">
+            <label className="block text-xs font-medium text-on-surface-variant" htmlFor="description">รายละเอียดและเรื่องราวของชิ้นงาน</label>
             <textarea
-              className="mt-6 w-full resize-y border border-outline-variant bg-transparent p-4 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-0"
+              className="mt-2.5 w-full resize-y border border-outline-variant bg-surface p-4 font-body-md text-body-md text-on-surface placeholder:text-ink-faint focus:border-primary focus:ring-0"
               id="description"
               name="description"
               onChange={(event) => updateField("description", event.target.value)}
               placeholder="เล่าที่มา ประวัติการครอบครอง และจุดเด่นของชิ้นงาน เพื่อช่วยให้นักสะสมตัดสินใจได้อย่างมั่นใจ"
-              rows={6}
+              rows={5}
               value={draft.description}
             />
           </div>
         </FormSection>
 
         <FormSection icon="landmark" title="05. รูปแบบการขาย">
-          <div className="grid grid-cols-1 gap-gutter pt-stack-sm md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
             <ListingType
               checked={draft.listingType === "fixed"}
               description="กำหนดราคาที่ชัดเจน เหมาะสำหรับชิ้นงานที่มีมูลค่าอ้างอิง"
@@ -743,13 +755,13 @@ function AdminAddItemPanel({
               value="auction"
             />
           </div>
-          <div className="mt-stack-md grid grid-cols-1 gap-gutter md:grid-cols-2">
-            <div className="relative pt-6">
-              <label className="absolute left-0 top-0 font-label-caps text-label-caps text-on-surface-variant" htmlFor="price">ราคาประเมิน / ราคาที่ต้องการ (บาท)</label>
-              <div className="relative flex items-center border-b border-outline-variant focus-within:border-primary">
-                <span aria-hidden="true" className="shrink-0 font-headline-lg text-headline-lg text-on-surface-variant">฿</span>
+          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-on-surface-variant" htmlFor="price">ราคาประเมิน / ราคาที่ต้องการ (บาท)</label>
+              <div className="mt-2 flex items-center border-b border-outline-variant focus-within:border-primary">
+                <span aria-hidden="true" className="shrink-0 font-headline-lg text-headline-lg text-ink-faint">฿</span>
                 <input
-                  className="admin-price-input w-full border-0 bg-transparent py-2 pl-3 font-headline-lg text-headline-lg text-on-surface focus:border-0 focus:ring-0"
+                  className="admin-price-input w-full border-0 bg-transparent py-2 pl-3 font-headline-lg text-headline-lg text-on-surface tabular-nums focus:border-0 focus:ring-0"
                   id="price"
                   min="0"
                   name="price"
@@ -764,9 +776,19 @@ function AdminAddItemPanel({
           </div>
         </FormSection>
 
-        {feedback ? <p className={`border-l-2 px-4 py-3 font-body-md text-sm ${feedback.tone === "success" ? "border-primary text-primary" : "border-error text-error"}`} role="status">{feedback.message}</p> : null}
+        {feedback ? (
+          <p
+            className={`border-l-2 px-4 py-3 text-sm ${
+              feedback.tone === "success" ? "border-tertiary bg-tertiary-container text-on-tertiary-container" : "border-error bg-error-container text-on-error-container"
+            }`}
+            role="status"
+          >
+            {feedback.message}
+          </p>
+        ) : null}
+
         <button
-          className="inline-flex min-h-11 items-center gap-2 bg-primary px-6 py-3 font-label-caps text-label-caps text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container disabled:cursor-not-allowed disabled:opacity-60"
+          className="btn-primary min-h-11 disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isSubmitting || isUploading || !databaseConfigured}
           type="submit"
         >
@@ -833,51 +855,67 @@ function AdminInventory({
   };
 
   return (
-    <section className="space-y-stack-lg" id="inventory">
-      <div>
-        <p className="font-label-caps text-label-caps tracking-widest text-primary">CATALOG INVENTORY</p>
-        <h2 className="mt-2 font-display-lg text-display-lg-mobile text-on-surface md:text-display-lg">รายการสินค้าปัจจุบัน</h2>
-        <p className="mt-3 max-w-2xl font-body-lg text-body-lg leading-7 text-on-surface-variant">ตรวจสอบรายการที่แสดงอยู่ในหน้าร้าน กดชื่อสินค้าเพื่อดูหน้ารายละเอียดสาธารณะ หรือกดลบเพื่อเอาออกจากแคตตาล็อก</p>
+    <section className="space-y-6" id="inventory">
+      <div className="border-b border-outline-variant pb-5">
+        <p className="text-xs font-medium text-primary">คลังสินค้าหน้าร้าน</p>
+        <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">รายการสินค้าปัจจุบัน</h2>
+        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">กดชื่อรายการเพื่อเปิดดูหน้าสินค้าสาธารณะ หรือกดลบเพื่อเอาออกจากแคตตาล็อก</p>
       </div>
 
       {!databaseConfigured ? (
-        <p className="border-l-2 border-error px-4 py-3 font-body-md text-sm leading-6 text-on-surface-variant" role="alert">
+        <p className="border-l-2 border-error bg-error-container px-4 py-3 text-sm text-on-error-container" role="alert">
           ยังไม่ได้ตั้งค่า <code>DATABASE_URL</code> รายการด้านล่างเป็นข้อมูลตัวอย่างในโค้ด จึงยังไม่สามารถลบรายการได้
         </p>
       ) : null}
 
-      {feedback ? <p className={`border-l-2 px-4 py-3 font-body-md text-sm ${feedback.tone === "success" ? "border-primary text-primary" : "border-error text-error"}`} role="status">{feedback.message}</p> : null}
+      {feedback ? (
+        <p
+          className={`border-l-2 px-4 py-3 text-sm ${
+            feedback.tone === "success" ? "border-tertiary bg-tertiary-container text-on-tertiary-container" : "border-error bg-error-container text-on-error-container"
+          }`}
+          role="status"
+        >
+          {feedback.message}
+        </p>
+      ) : null}
 
       <div className="overflow-x-auto border border-outline-variant bg-surface-container-lowest">
         <table className="min-w-full text-left">
           <thead className="border-b border-outline-variant bg-surface-container-low">
-            <tr className="font-label-caps text-label-caps tracking-widest text-on-surface-variant">
-              <th className="px-5 py-4">รายการ</th>
-              <th className="px-5 py-4">หมวดหมู่</th>
-              <th className="px-5 py-4">สถานะ</th>
-              <th className="px-5 py-4 text-right">ราคา</th>
-              <th className="px-5 py-4 text-right">จัดการ</th>
+            <tr className="text-xs font-medium text-on-surface-variant">
+              <th className="px-5 py-3.5">รายการ</th>
+              <th className="px-5 py-3.5">หมวดหมู่</th>
+              <th className="px-5 py-3.5">สถานะ</th>
+              <th className="px-5 py-3.5 text-right">ราคา</th>
+              <th className="px-5 py-3.5 text-right">จัดการ</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-outline-variant/70">
             {products.map((product) => (
-              <tr className="border-b border-outline-variant/70 last:border-0" key={product.id}>
+              <tr className="transition-colors hover:bg-surface" key={product.id}>
                 <td className="px-5 py-4">
-                  <Link className="font-body-md font-semibold text-on-surface transition-colors hover:text-primary" href={`/products/${product.slug}`}>{product.name}</Link>
-                  <p className="mt-1 max-w-md text-sm text-on-surface-variant">{product.shortDescription}</p>
+                  <Link className="font-headline-md text-[16px] font-medium text-on-surface transition-colors hover:text-primary" href={`/products/${product.slug}`}>
+                    {product.name}
+                  </Link>
+                  <p className="mt-0.5 max-w-md text-xs text-on-surface-variant">{product.shortDescription}</p>
                 </td>
-                <td className="whitespace-nowrap px-5 py-4 font-body-md text-sm text-on-surface-variant">{categoryLabels[product.category]}</td>
-                <td className="whitespace-nowrap px-5 py-4"><span className="bg-secondary px-2 py-1 font-label-caps text-label-caps tracking-wider text-on-secondary">{product.status}</span></td>
-                <td className="whitespace-nowrap px-5 py-4 text-right font-body-md font-semibold text-primary">{product.price}</td>
+                <td className="whitespace-nowrap px-5 py-4 text-sm text-on-surface-variant">{categoryLabels[product.category]}</td>
+                <td className="whitespace-nowrap px-5 py-4">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />
+                    {product.status}
+                  </span>
+                </td>
+                <td className="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-on-surface tabular-nums">{product.price}</td>
                 <td className="whitespace-nowrap px-5 py-4 text-right">
                   <button
-                    className="inline-flex min-h-11 items-center gap-2 border border-outline-variant px-3 py-2 font-label-caps text-label-caps text-on-surface-variant transition-colors hover:border-error hover:text-error disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center gap-1.5 border border-outline-variant px-3 py-2 text-xs font-medium text-on-surface-variant transition-colors hover:border-error hover:text-error disabled:cursor-not-allowed disabled:opacity-50"
                     disabled={!databaseConfigured || pendingId === product.id}
                     onClick={() => deleteProduct(product)}
                     title={!databaseConfigured ? "ต้องตั้งค่า DATABASE_URL ก่อนจึงจะลบได้" : undefined}
                     type="button"
                   >
-                    <Icon name="close" size={16} />
+                    <Icon name="close" size={14} />
                     {pendingId === product.id ? "กำลังลบ..." : "ลบ"}
                   </button>
                 </td>
@@ -975,12 +1013,13 @@ function AdminSales({
   const hasMore = rows.length < counts.total;
 
   return (
-    <section className="space-y-stack-lg" id="sales">
-      <div>
-        <p className="font-label-caps text-label-caps tracking-widest text-primary">SALES WORKSPACE</p>
-        <h2 className="mt-2 font-display-lg text-display-lg-mobile text-on-surface md:text-display-lg">การขายและการติดต่อ</h2>
-        <p className="mt-3 max-w-2xl font-body-lg text-body-lg leading-7 text-on-surface-variant">ข้อความที่ลูกค้าส่งผ่านหน้าติดต่อและปุ่มสอบถามสินค้าจะมาแสดงที่นี่</p>
+    <section className="space-y-6" id="sales">
+      <div className="border-b border-outline-variant pb-5">
+        <p className="text-xs font-medium text-primary">ข้อความและการนัดหมาย</p>
+        <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">การขายและการติดต่อ</h2>
+        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">ข้อความที่ลูกค้าส่งจากหน้าติดต่อและหน้าสินค้าจะรวมอยู่ที่นี่</p>
       </div>
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <AdminStat icon="mail" label="สอบถามใหม่" value={counts.new} detail="รอตอบกลับ" />
         <AdminStat icon="receipt" label="ข้อความทั้งหมด" value={counts.total} detail="ตั้งแต่เริ่มใช้งาน" />
@@ -988,13 +1027,18 @@ function AdminSales({
       </div>
 
       {!databaseConfigured ? (
-        <p className="border-l-2 border-error px-4 py-3 font-body-md text-sm leading-6 text-on-surface-variant" role="alert">
+        <p className="border-l-2 border-error bg-error-container px-4 py-3 text-sm text-on-error-container" role="alert">
           ยังไม่ได้ตั้งค่า <code>DATABASE_URL</code> ระบบจึงยังรับข้อความจากลูกค้าไม่ได้ — หน้าเว็บจะแจ้งลูกค้าให้ติดต่อร้านโดยตรงแทน
         </p>
       ) : null}
 
       {feedback ? (
-        <p className={`border-l-2 px-4 py-3 font-body-md text-sm ${feedback.tone === "success" ? "border-primary text-primary" : "border-error text-error"}`} role="status">
+        <p
+          className={`border-l-2 px-4 py-3 text-sm ${
+            feedback.tone === "success" ? "border-tertiary bg-tertiary-container text-on-tertiary-container" : "border-error bg-error-container text-on-error-container"
+          }`}
+          role="status"
+        >
           {feedback.message}
         </p>
       ) : null}
@@ -1002,48 +1046,48 @@ function AdminSales({
       <div className="overflow-x-auto border border-outline-variant bg-surface-container-lowest">
         <table className="min-w-full text-left">
           <thead className="border-b border-outline-variant bg-surface-container-low">
-            <tr className="font-label-caps text-label-caps tracking-widest text-on-surface-variant">
-              <th className="px-5 py-4">ผู้ติดต่อ</th>
-              <th className="px-5 py-4">ประเภท / หัวข้อ</th>
-              <th className="px-5 py-4">รายการที่สนใจ</th>
-              <th className="px-5 py-4">สถานะ</th>
-              <th className="whitespace-nowrap px-5 py-4 text-right">เมื่อ</th>
+            <tr className="text-xs font-medium text-on-surface-variant">
+              <th className="px-5 py-3.5">ผู้ติดต่อ</th>
+              <th className="px-5 py-3.5">ประเภท / หัวข้อ</th>
+              <th className="px-5 py-3.5">รายการที่สนใจ</th>
+              <th className="px-5 py-3.5">สถานะ</th>
+              <th className="whitespace-nowrap px-5 py-3.5 text-right">เมื่อ</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-outline-variant/70">
             {rows.length === 0 ? (
               <tr>
-                <td className="px-5 py-8 text-center font-body-md text-on-surface-variant" colSpan={5}>ยังไม่มีข้อความจากลูกค้า</td>
+                <td className="px-5 py-10 text-center text-sm text-on-surface-variant" colSpan={5}>ยังไม่มีข้อความจากลูกค้า</td>
               </tr>
             ) : rows.map((inquiry) => {
               const topicLabel = inquiry.topic ? inquiryTopicLabels[inquiry.topic] ?? inquiry.topic : "";
 
               return (
-                <tr className="border-b border-outline-variant/70 last:border-0" key={inquiry.id}>
+                <tr className="transition-colors hover:bg-surface" key={inquiry.id}>
                   <td className="px-5 py-4">
-                    <p className="font-body-md font-semibold text-on-surface">{inquiry.name}</p>
-                    <p className="mt-1 text-sm text-on-surface-variant">
+                    <p className="font-medium text-on-surface">{inquiry.name}</p>
+                    <p className="mt-0.5 text-xs text-on-surface-variant tabular-nums">
                       {[inquiry.phone, inquiry.email].filter(Boolean).join(" · ") || "ไม่ได้ระบุช่องทางติดต่อ"}
                     </p>
                     {inquiry.message ? <p className="mt-2 max-w-md text-sm text-on-surface-variant">{inquiry.message}</p> : null}
                   </td>
-                  <td className="whitespace-nowrap px-5 py-4 font-body-md text-sm text-on-surface-variant">
+                  <td className="whitespace-nowrap px-5 py-4 text-sm text-on-surface-variant">
                     <span className="block">{inquiryKindLabels[inquiry.kind]}</span>
                     {topicLabel ? (
-                      <span className="mt-1 inline-block border border-primary/40 bg-primary/10 px-2 py-0.5 font-label-caps text-label-caps text-primary">
+                      <span className="mt-1 inline-block border border-primary/30 bg-primary/5 px-2 py-0.5 text-xs font-medium text-primary">
                         {topicLabel}
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-5 py-4 font-body-md text-sm text-on-surface-variant">
+                  <td className="px-5 py-4 text-sm text-on-surface-variant">
                     {inquiry.productSlug
-                      ? <Link className="text-primary hover:underline" href={`/products/${inquiry.productSlug}`}>{inquiry.productName}</Link>
+                      ? <Link className="font-medium text-primary hover:underline underline-offset-4" href={`/products/${inquiry.productSlug}`}>{inquiry.productName}</Link>
                       : inquiry.productName || "—"}
                   </td>
                   <td className="whitespace-nowrap px-5 py-4">
                     <select
                       aria-label={`เปลี่ยนสถานะข้อความของ ${inquiry.name}`}
-                      className="min-h-10 cursor-pointer border border-outline-variant bg-surface-container px-2 py-1 font-label-caps text-label-caps text-on-surface focus:border-primary disabled:opacity-50"
+                      className="min-h-10 cursor-pointer border border-outline bg-surface px-2.5 py-1 text-xs font-medium text-on-surface focus:border-primary disabled:opacity-50"
                       disabled={!databaseConfigured || updatingId === inquiry.id}
                       onChange={(event) => updateStatus(inquiry.id, event.target.value as InquiryStatus)}
                       value={inquiry.status}
@@ -1053,7 +1097,7 @@ function AdminSales({
                       <option value="done">{inquiryStatusLabels.done}</option>
                     </select>
                   </td>
-                  <td className="whitespace-nowrap px-5 py-4 text-right font-body-md text-sm text-on-surface-variant">
+                  <td className="whitespace-nowrap px-5 py-4 text-right text-xs text-ink-faint tabular-nums">
                     {formatThaiTimestamp(inquiry.createdAt)}
                   </td>
                 </tr>
@@ -1066,7 +1110,7 @@ function AdminSales({
       {hasMore ? (
         <div className="flex justify-center">
           <button
-            className="inline-flex min-h-11 items-center gap-2 border border-outline px-6 py-3 font-label-caps text-label-caps text-on-surface transition-colors hover:border-primary hover:text-primary disabled:opacity-50"
+            className="btn-ghost min-h-11 disabled:opacity-50"
             disabled={loadingMore}
             onClick={loadMore}
             type="button"
@@ -1083,21 +1127,29 @@ function AdminSettings() {
   const [saved, setSaved] = useState(false);
 
   return (
-    <section className="space-y-stack-lg" id="settings">
-      <div>
-        <p className="font-label-caps text-label-caps tracking-widest text-primary">STORE SETTINGS</p>
-        <h2 className="mt-2 font-display-lg text-display-lg-mobile text-on-surface md:text-display-lg">ตั้งค่าข้อมูลร้าน</h2>
-        <p className="mt-3 max-w-2xl font-body-lg text-body-lg leading-7 text-on-surface-variant">แก้ไขข้อมูลสำหรับเตรียมเชื่อมเข้าฐานข้อมูลร้านค้าในขั้นถัดไป</p>
+    <section className="space-y-6" id="settings">
+      <div className="border-b border-outline-variant pb-5">
+        <p className="text-xs font-medium text-primary">ข้อมูลประจำร้าน</p>
+        <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">ตั้งค่าข้อมูลร้าน</h2>
+        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">เตรียมข้อมูลติดต่อสำหรับเชื่อมเข้าฐานข้อมูลร้านค้าในขั้นถัดไป</p>
       </div>
-      <form className="max-w-2xl space-y-stack-lg border border-outline-variant bg-surface-container-lowest p-stack-lg" onSubmit={(event) => { event.preventDefault(); setSaved(true); }}>
-        <TextField id="store-name" label="ชื่อร้าน" placeholder="KORN & COINS" />
+      <form
+        className="max-w-2xl space-y-6 border border-outline-variant bg-surface-container-lowest p-6 md:p-8"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSaved(true);
+        }}
+      >
+        <TextField id="store-name" label="ชื่อร้าน" placeholder="KORN & COINS · กร เหรียญทองคำ" />
         <TextField id="store-phone" label="เบอร์โทรศัพท์" placeholder={shopContact.phone} />
         <TextField id="store-email" label="อีเมล" placeholder={shopContact.email} />
         <div className="flex flex-wrap items-center gap-4">
-          <button className="bg-primary px-5 py-3 font-label-caps text-label-caps text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container" type="submit">บันทึกการตั้งค่า</button>
-          {saved ? <p className="font-body-md text-sm text-primary" role="status">บันทึกข้อมูลในหน้าจอนี้แล้ว</p> : null}
+          <button className="btn-primary" type="submit">บันทึกการตั้งค่า</button>
+          {saved ? <p className="text-sm font-medium text-tertiary" role="status">บันทึกข้อมูลในหน้าจอนี้แล้ว</p> : null}
         </div>
-        <p className="border-l-2 border-primary px-4 font-body-md text-sm leading-6 text-on-surface-variant">หมายเหตุ: ตอนนี้ปุ่มนี้เป็นการทำงานระดับหน้าจอเท่านั้น หากต้องการให้ข้อมูลคงอยู่ทุกเครื่อง ต้องเชื่อมฐานข้อมูล</p>
+        <p className="border-l-2 border-primary-fixed bg-surface-container-low px-4 py-3 text-xs leading-6 text-on-surface-variant">
+          หมายเหตุ: ปุ่มนี้เป็นการทำงานระดับหน้าจอเท่านั้น หากต้องการให้ข้อมูลคงอยู่ทุกเครื่อง ต้องเชื่อมฐานข้อมูล
+        </p>
       </form>
     </section>
   );
@@ -1105,10 +1157,13 @@ function AdminSettings() {
 
 function FormSection({ icon, title, aside, children }: { icon: IconName; title: string; aside?: string; children: React.ReactNode }) {
   return (
-    <section className="group space-y-stack-md">
-      <div className="flex items-end justify-between border-b border-outline-variant pb-2">
-        <h3 className="flex items-center gap-3 font-headline-md text-headline-md text-on-surface"><Icon name={icon} className="text-outline-variant transition-colors group-hover:text-primary" />{title}</h3>
-        {aside ? <span className="font-label-caps text-label-caps text-on-surface-variant">{aside}</span> : null}
+    <section className="space-y-4">
+      <div className="flex items-end justify-between border-b border-outline-variant pb-2.5">
+        <h3 className="flex items-center gap-2.5 font-headline-md text-headline-md text-on-surface">
+          <Icon name={icon} size={18} className="text-primary" />
+          {title}
+        </h3>
+        {aside ? <span className="text-xs text-ink-faint">{aside}</span> : null}
       </div>
       {children}
     </section>
@@ -1133,11 +1188,11 @@ function SelectField({
   onChange?: (value: string) => void;
 }) {
   return (
-    <div className="relative pt-6">
-      <label className="absolute left-0 top-0 font-label-caps text-label-caps text-on-surface-variant" htmlFor={id}>{label}</label>
+    <div className="relative">
+      <label className="block text-xs font-medium text-on-surface-variant" htmlFor={id}>{label}</label>
       <select
         required={required}
-        className="w-full cursor-pointer appearance-none border-b border-outline-variant bg-transparent py-2 font-body-lg text-body-lg text-on-surface focus:border-primary focus:ring-0"
+        className="mt-1.5 w-full cursor-pointer appearance-none border-b border-outline-variant bg-transparent py-2 pr-7 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-0"
         id={id}
         name={id}
         onChange={onChange ? (event) => onChange(event.target.value) : undefined}
@@ -1146,7 +1201,7 @@ function SelectField({
         <option disabled value="">{placeholder}</option>
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
       </select>
-      <Icon name="chevron-down" className="pointer-events-none absolute right-0 top-8 text-on-surface-variant" />
+      <Icon name="chevron-down" size={16} className="pointer-events-none absolute bottom-2.5 right-0 text-ink-faint" />
     </div>
   );
 }
@@ -1175,12 +1230,14 @@ function TextField({
     : { defaultValue };
 
   return (
-    <div className="relative pt-6">
-      <label className="absolute left-0 top-0 font-label-caps text-label-caps text-on-surface-variant" htmlFor={id}>{label}</label>
+    <div>
+      <label className="block text-xs font-medium text-on-surface-variant" htmlFor={id}>{label}</label>
       <input
         required={required}
         {...controlledProps}
-        className={`w-full border-b border-outline-variant bg-transparent py-2 text-on-surface placeholder:text-outline-variant focus:border-primary focus:ring-0 ${large ? "font-headline-lg text-headline-lg placeholder:font-body-lg placeholder:font-normal" : "font-body-lg text-body-lg"}`}
+        className={`mt-1.5 w-full border-b border-outline-variant bg-transparent py-2 text-on-surface placeholder:text-ink-faint focus:border-primary focus:ring-0 ${
+          large ? "font-headline-lg text-[24px] placeholder:font-body-md placeholder:text-base" : "font-body-md text-body-md"
+        }`}
         id={id}
         name={id}
         placeholder={placeholder}
@@ -1208,9 +1265,12 @@ function ListingType({
   return (
     <label className="cursor-pointer">
       <input checked={checked} className="peer sr-only" name="listing_type" onChange={onChange} type="radio" value={value} />
-      <div className="flex h-full flex-col gap-4 border border-outline-variant p-6 transition-all peer-checked:border-primary peer-checked:bg-surface-container-low">
-        <div className="flex items-center justify-between"><span className="font-body-md text-body-md font-semibold text-on-surface">{title}</span><Icon name={icon} className="text-outline-variant" /></div>
-        <p className="font-body-md text-sm text-on-surface-variant">{description}</p>
+      <div className="flex h-full flex-col gap-2.5 border border-outline-variant bg-surface p-5 transition-colors peer-checked:border-primary peer-checked:bg-surface-container-lowest">
+        <div className="flex items-center justify-between">
+          <span className="font-body-md text-sm font-semibold text-on-surface">{title}</span>
+          <Icon name={icon} size={17} className="text-primary-fixed-dim" />
+        </div>
+        <p className="text-xs leading-relaxed text-on-surface-variant">{description}</p>
       </div>
     </label>
   );

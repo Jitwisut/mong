@@ -1,6 +1,4 @@
-"use client";
-
-import { createElement, type CSSProperties, type ElementType, useEffect, useRef, useState } from "react";
+import { createElement, type CSSProperties, type ElementType } from "react";
 
 interface RevealProps {
   as?: ElementType;
@@ -9,45 +7,10 @@ interface RevealProps {
   style?: CSSProperties;
 }
 
+/**
+ * แสดงเนื้อหาทันทีอย่างคมชัดแบบหน้าหนังสือพิมพ์/แคตตาล็อก
+ * ไม่หน่วงด้วย fade-in-up ทีละบล็อกเพื่อให้การเลื่อนอ่านลื่นและเป็นธรรมชาติ
+ */
 export function Reveal({ as = "div", children, className = "", style }: RevealProps) {
-  const elementRef = useRef<HTMLElement | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const element = elementRef.current;
-
-    if (!element) {
-      return;
-    }
-
-    if (!("IntersectionObserver" in window)) {
-      setVisible(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          setVisible(true);
-        }
-      },
-      { threshold: 0.1 },
-    );
-
-    observer.observe(element);
-
-    return () => observer.disconnect();
-  }, []);
-
-  return createElement(
-    as,
-    {
-      ref: (element: HTMLElement | null) => {
-        elementRef.current = element;
-      },
-      className: `fade-in-up${visible ? " visible" : ""}${className ? ` ${className}` : ""}`,
-      style,
-    },
-    children,
-  );
+  return createElement(as, { className: className || undefined, style }, children);
 }

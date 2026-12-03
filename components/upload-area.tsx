@@ -19,8 +19,6 @@ interface UploadAreaProps {
 
 const MAX_EDGE = 1600;
 
-// ย่อภาพในเบราว์เซอร์ก่อนอัปโหลด เพราะ Vercel จำกัด request body ไว้ราว 4.5MB
-// และรักษาความโปร่งใสสำหรับไฟล์ PNG/WebP ด้วยการแปลงเป็น WebP (ไม่เทพื้นขาวทับบนธีมเข้ม)
 async function resizeImage(file: File): Promise<{ blob: Blob; filename: string }> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
@@ -40,7 +38,7 @@ async function resizeImage(file: File): Promise<{ blob: Blob; filename: string }
   const keepAlpha = file.type === "image/png" || file.type === "image/webp";
 
   if (!keepAlpha) {
-    context.fillStyle = "#0b1210";
+    context.fillStyle = "#e7e0d3";
     context.fillRect(0, 0, width, height);
   }
 
@@ -103,7 +101,6 @@ export function UploadArea({
     setPreviewUrl(nextUrl);
   };
 
-  // ซิงก์เฉพาะเมื่อค่า prop `value` ถูกเปลี่ยนจากภายนอกจริง (เช่น กู้คืนร่าง หรือ ล้างฟอร์ม)
   useEffect(() => {
     if (value === lastInternalUrlRef.current) {
       return;
@@ -128,7 +125,6 @@ export function UploadArea({
     }
   }, [value]);
 
-  // ล้าง object URL และยกเลิกสถานะอัปโหลดเมื่อ component ถูก unmount เท่านั้น
   useEffect(() => {
     return () => {
       requestSeqRef.current += 1;
@@ -240,24 +236,26 @@ export function UploadArea({
 
   return (
     <div
-      className={`${className} border border-dashed ${status === "error" ? "border-error" : "border-outline-variant"} bg-surface-container-low hover:bg-surface-container transition-colors relative flex flex-col items-center justify-center ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"} group/upload overflow-hidden`}
+      className={`${className} group/upload relative flex flex-col items-center justify-center overflow-hidden border border-dashed ${
+        status === "error" ? "border-error bg-error-container/40" : "border-outline bg-surface-container-low hover:border-primary hover:bg-surface-container"
+      } ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"} transition-colors`}
     >
-      {/* blob: URL อยู่ในเบราว์เซอร์เท่านั้น ตัว optimizer ฝั่งเซิร์ฟเวอร์ดึงไม่ได้ ต้องข้ามการ optimize */}
       {activePreview ? (
         <Image
           fill
           unoptimized={Boolean(previewUrl)}
-          className="object-cover opacity-40"
+          className="object-cover"
           sizes="(min-width: 768px) 30vw, 100vw"
           src={activePreview}
           alt="ภาพที่เลือกสำหรับอัปโหลด"
         />
       ) : null}
+
       <input
         ref={inputRef}
         accept="image/jpeg,image/png,image/webp"
         aria-label={label}
-        className="absolute inset-0 opacity-0 cursor-pointer z-20 disabled:cursor-not-allowed"
+        className="absolute inset-0 z-20 cursor-pointer opacity-0 disabled:cursor-not-allowed"
         disabled={disabled}
         onChange={handleFileChange}
         type="file"
@@ -267,7 +265,7 @@ export function UploadArea({
       {activePreview && status !== "uploading" ? (
         <button
           aria-label={`ลบ${label}`}
-          className="absolute right-2 top-2 z-30 flex h-10 w-10 items-center justify-center border border-outline-variant bg-surface-dim/90 text-on-surface transition-colors hover:border-error hover:text-error"
+          className="absolute right-2 top-2 z-30 flex h-10 w-10 items-center justify-center border border-outline-variant bg-surface-container-lowest/95 text-on-surface transition-colors hover:border-error hover:text-error"
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -279,14 +277,22 @@ export function UploadArea({
         </button>
       ) : null}
 
-      <div className="relative z-10 flex flex-col items-center text-center px-3 pointer-events-none">
+      <div
+        className={`pointer-events-none relative z-10 flex flex-col items-center px-3 text-center ${
+          activePreview ? "border border-outline-variant bg-surface-container-lowest/92 px-3.5 py-2" : ""
+        }`}
+      >
         <Icon
           name={status === "done" ? "check" : icon}
-          size={large ? 40 : 24}
-          className={`${large ? "mb-3" : ""} ${status === "done" ? "text-primary" : "text-outline-variant"} group-hover/upload:text-primary transition-colors`}
+          size={large && !activePreview ? 34 : 20}
+          className={`${large && !activePreview ? "mb-2.5" : "mb-1"} ${
+            status === "done" ? "text-tertiary" : "text-ink-faint"
+          } transition-colors group-hover/upload:text-primary`}
         />
-        <p className={`${large ? "font-semibold" : "mt-2"} font-body-md text-sm sm:text-body-md ${status === "error" ? "text-error" : "text-on-surface"}`}>{statusLabel}</p>
-        {detail && status === "idle" ? <p className="font-label-caps text-label-caps text-on-surface-variant mt-2">{detail}</p> : null}
+        <p className={`font-body-md text-xs sm:text-sm ${large ? "font-medium" : ""} ${status === "error" ? "text-error" : "text-on-surface"}`}>
+          {statusLabel}
+        </p>
+        {detail && status === "idle" ? <p className="mt-1 text-xs text-ink-faint">{detail}</p> : null}
       </div>
     </div>
   );

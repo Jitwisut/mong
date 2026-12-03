@@ -10,8 +10,6 @@ import { PublicNav } from "../../../components/public-nav";
 import { SiteFooter } from "../../../components/site-footer";
 import { getCatalogProductBySlug, getCatalogProducts, getRelatedCatalogProducts } from "../../../lib/catalog-repository";
 
-// แคช 5 นาที แล้วให้ revalidatePath() ใน /api/admin/products ล้างแคชทันทีที่เพิ่มสินค้าใหม่
-// (เดิมเป็น force-dynamic จึงยิงคิวรีฐานข้อมูลใหม่ทุก request ทั้งที่ข้อมูลแทบไม่เปลี่ยน)
 export const revalidate = 300;
 
 type ProductDetailPageProps = {
@@ -49,56 +47,68 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   const catalogProducts = await getCatalogProducts();
 
   return (
-    <div className="min-h-screen flex flex-col font-body-md">
+    <div className="min-h-screen flex flex-col bg-background font-body-md text-on-background">
       <PublicNav active={product.category} searchProducts={catalogProducts} variant="product" mobileMenu />
 
       <main className="flex-grow">
-        <div className="w-full max-w-container mx-auto px-gutter py-5">
-          <Link className="inline-flex items-center gap-2 font-label-caps text-label-caps text-on-surface-variant transition-colors hover:text-primary" href={`/products?category=${product.category}`}>
-            <Icon name="arrow-right" className="rotate-180" size={16} />
-            กลับไปดู{categoryLabels[product.category]}ทั้งหมด
-          </Link>
+        <div className="mx-auto w-full max-w-container px-gutter pt-6 pb-4">
+          <nav aria-label="ตำแหน่งหน้าปัจจุบัน" className="flex flex-wrap items-center gap-2 text-xs text-ink-faint">
+            <Link className="inline-flex min-h-9 items-center transition-colors hover:text-primary" href="/">หน้าแรก</Link>
+            <span aria-hidden="true">/</span>
+            <Link
+              className="inline-flex min-h-9 items-center transition-colors hover:text-primary"
+              href={`/products?category=${product.category}`}
+            >
+              {categoryLabels[product.category]}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="truncate text-on-surface">{product.name}</span>
+          </nav>
         </div>
 
-        <section className="w-full max-w-container mx-auto px-gutter pb-12 md:pb-stack-xl">
-          <div className="grid grid-cols-1 gap-gutter lg:grid-cols-12 lg:gap-margin-desktop">
+        <section className="mx-auto w-full max-w-container px-gutter pb-14 md:pb-20">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
             <ProductGallery key={product.id} images={product.gallery} title={product.name} />
 
-            <div className="flex flex-col py-stack-md lg:col-span-5 lg:py-0">
-              <div className="mb-stack-md flex items-center gap-2">
-                <span className="font-label-caps text-label-caps uppercase tracking-widest text-on-surface-variant">{product.eyebrow}</span>
-                <span className="h-1 w-1 rounded-full bg-outline" />
-                <span className="inline-flex items-center gap-1 bg-secondary px-2 py-0.5 text-label-caps font-bold uppercase tracking-wider text-on-secondary">
-                  <Icon name="verified" size={12} /> {product.status}
+            <div className="flex flex-col lg:col-span-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-4 text-xs">
+                <span className="text-ink-faint">{product.eyebrow}</span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-on-surface">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  {product.status}
                 </span>
               </div>
-              {/* ที่ช่วง lg คอลัมน์นี้แคบ (col-span-5) จึงยังไม่ขยับขึ้น 64px รอจนถึง xl ที่คอลัมน์กว้างพอ */}
-              <h1 className="font-display-lg text-display-lg-mobile text-on-surface xl:text-display-lg">{product.name}</h1>
-              <p className="mt-stack-sm font-body-lg text-body-lg text-on-surface-variant">{product.shortDescription}</p>
 
-              <div className="my-stack-xl">
-                <p className="font-headline-lg text-headline-lg text-on-surface">{product.price}</p>
-                <p className="mt-1 font-body-md text-sm text-on-surface-variant">ราคาขึ้นอยู่กับรุ่น สภาพ และผลการตรวจสอบองค์จริง</p>
+              <h1 className="mt-5 font-display-lg text-[30px] leading-snug text-on-surface xl:text-[38px]">
+                {product.name}
+              </h1>
+              <p className="mt-3 font-body-lg text-body-lg text-on-surface-variant">{product.shortDescription}</p>
+
+              <div className="mt-7 border-t border-outline-variant pt-5">
+                <p className="text-xs text-ink-faint">ราคาอ้างอิง</p>
+                <p className="mt-1 font-headline-lg text-headline-lg text-primary tabular-nums">{product.price}</p>
+                <p className="mt-1 text-xs text-on-surface-variant">ราคาขึ้นอยู่กับรุ่น สภาพ และผลการตรวจสอบองค์จริง</p>
               </div>
 
-              <div className="mb-stack-xl grid grid-cols-2 gap-x-gutter gap-y-stack-md border-y border-outline-variant py-stack-lg">
+              <dl className="my-7 divide-y divide-outline-variant border-y border-outline-variant text-sm">
                 <ProductSpec label="หมวดหมู่" value={categoryLabels[product.category]} />
                 <ProductSpec label="ปี / รุ่น" value={product.year} />
                 <ProductSpec label="วัสดุ" value={product.material} />
                 <ProductSpec label="สภาพ" value={product.condition} />
-              </div>
+              </dl>
 
-              <p className="mb-stack-lg font-body-md leading-7 text-on-surface-variant">{product.description}</p>
+              <p className="mb-7 font-body-md leading-relaxed text-on-surface-variant">{product.description}</p>
+
               <ProductActions key={product.id} product={product} />
 
-              <div className="mt-stack-xl flex flex-col gap-stack-sm border-t border-outline-variant pt-stack-md text-on-surface-variant">
+              <div className="mt-8 space-y-3 border-t border-outline-variant pt-6 text-sm text-on-surface-variant">
                 <div className="flex items-start gap-3">
-                  <Icon name="shield-check" className="mt-0.5 shrink-0 text-tertiary" />
-                  <p className="font-body-md text-body-md">{product.provenance}</p>
+                  <Icon name="shield-check" size={18} className="mt-0.5 shrink-0 text-tertiary" />
+                  <p>{product.provenance}</p>
                 </div>
                 <div className="flex items-start gap-3">
-                  <Icon name="truck" className="mt-0.5 shrink-0" />
-                  <p className="font-body-md text-body-md">จัดส่งทั่วประเทศ พร้อมแพ็กสินค้าอย่างเหมาะสมกับของสะสม</p>
+                  <Icon name="truck" size={18} className="mt-0.5 shrink-0 text-primary-fixed-dim" />
+                  <p>จัดส่งทั่วประเทศ พร้อมแพ็กสินค้าอย่างเหมาะสมกับของสะสม หรือนัดชมองค์จริงที่หน้าร้านชั้น 7</p>
                 </div>
               </div>
             </div>
@@ -106,11 +116,19 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
         </section>
 
         {relatedProducts.length > 0 ? (
-          <section className="border-t border-outline-variant bg-surface-container-low px-gutter py-12 md:py-stack-xl">
-            <div className="mx-auto w-full max-w-container">
-              <div className="mb-stack-lg">
-                <p className="font-label-caps text-label-caps text-primary">เลือกชมต่อ</p>
-                <h2 className="mt-2 font-headline-lg text-headline-lg text-on-surface">รายการใกล้เคียง</h2>
+          <section className="border-t border-outline-variant bg-surface-container-low py-14 md:py-16">
+            <div className="mx-auto w-full max-w-container px-gutter">
+              <div className="mb-10 flex flex-col justify-between gap-3 border-b border-outline-variant pb-4 sm:flex-row sm:items-end">
+                <div>
+                  <p className="text-xs font-medium text-primary-fixed-dim">เลือกชมต่อ</p>
+                  <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">รายการใกล้เคียง</h2>
+                </div>
+                <Link
+                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline underline-offset-4"
+                  href={`/products?category=${product.category}`}
+                >
+                  ดู{categoryLabels[product.category]}ทั้งหมด <span aria-hidden="true">→</span>
+                </Link>
               </div>
               <ProductGrid products={relatedProducts} />
             </div>
@@ -125,16 +143,13 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
 function ProductSpec({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <p className="mb-1 font-label-caps text-label-caps uppercase text-on-surface-variant">{label}</p>
-      <p className="font-body-md text-body-md font-medium text-on-surface">{value}</p>
+    <div className="grid grid-cols-[110px_1fr] gap-4 py-3">
+      <dt className="text-xs text-ink-faint">{label}</dt>
+      <dd className="font-medium text-on-surface">{value}</dd>
     </div>
   );
 }
 
-// ให้ Next รู้จัก slug ที่มีอยู่เพื่อ prerender ไว้ล่วงหน้าและใช้แคชได้จริง
-// getCatalogProducts() มี fallback เป็นแคตตาล็อกในโค้ดอยู่แล้วถ้าต่อฐานข้อมูลไม่ได้ตอน build
-// slug ที่เพิ่มทีหลังยังเข้าถึงได้ปกติ เพราะ dynamicParams ค่าเริ่มต้นเป็น true
 export async function generateStaticParams() {
   const products = await getCatalogProducts();
   return products.map((product) => ({ slug: product.slug }));
