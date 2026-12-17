@@ -49,7 +49,7 @@ export interface SocialLink {
 }
 
 export const socialLinks: SocialLink[] = [
-  { key: "facebook", label: "Facebook", handle: "Kornandcoins", href: "https://www.facebook.com/Kornandcoins" },
+  { key: "facebook", label: "Facebook", handle: "Kornandcoins", href: "https://www.facebook.com/profile.php?id=61572227461216" },
   { key: "instagram", label: "Instagram", handle: "@kornandcoins", href: "https://www.instagram.com/kornandcoins" },
   { key: "tiktok", label: "TikTok", handle: "@kornandcoins", href: "https://www.tiktok.com/@kornandcoins" },
   { key: "line", label: "LINE Official", handle: "@kornandcoins", href: "https://line.me/R/ti/p/%40kornandcoins" },
