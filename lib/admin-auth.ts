@@ -26,10 +26,6 @@ function signaturesMatch(actual: string, expected: string) {
   return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
 }
 
-function isMissingTableError(error: unknown) {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "42P01";
-}
-
 function parseVerifiedSession(token: string | undefined): ParsedSession | null {
   if (!token || !isAdminAuthConfigured()) {
     return null;
@@ -72,21 +68,12 @@ export async function createAdminSession(): Promise<string> {
   const payload = `v1.${expiresAt}.${tokenId}`;
   const token = `${payload}.${signPayload(payload)}`;
 
-  if (postgresPool) {
-    try {
-      await postgresPool.query("DELETE FROM admin_sessions WHERE expires_at <= NOW()");
-      await postgresPool.query(
-        "INSERT INTO admin_sessions (token_id, expires_at) VALUES ($1, $2)",
-        [tokenId, new Date(expiresAt)],
-      );
-    } catch (error) {
-      if (isMissingTableError(error)) {
-        console.warn("admin_sessions table missing; run npm run db:migrate for server-side session revocation.");
-      } else {
-        throw error;
-      }
-    }
-  }
+  if (!postgresPool) throw new Error("DATABASE_NOT_CONFIGURED");
+  await postgresPool.query("DELETE FROM admin_sessions WHERE expires_at <= NOW()");
+  await postgresPool.query(
+    "INSERT INTO admin_sessions (token_id, expires_at) VALUES ($1, $2)",
+    [tokenId, new Date(expiresAt)],
+  );
 
   return token;
 }
@@ -98,7 +85,7 @@ export async function verifyAdminSession(token: string | undefined): Promise<boo
   }
 
   if (!postgresPool) {
-    return true;
+    return false;
   }
 
   try {
@@ -108,11 +95,6 @@ export async function verifyAdminSession(token: string | undefined): Promise<boo
     );
     return result.rowCount !== null && result.rowCount > 0;
   } catch (error) {
-    if (isMissingTableError(error)) {
-      console.warn("admin_sessions table missing; falling back to HMAC session verification.");
-      return true;
-    }
-
     console.error("Admin session verification failed.", error);
     return false;
   }
@@ -120,17 +102,9 @@ export async function verifyAdminSession(token: string | undefined): Promise<boo
 
 export async function revokeAdminSession(token: string | undefined): Promise<void> {
   const parsed = parseVerifiedSession(token);
-  if (!parsed || !postgresPool) {
-    return;
-  }
-
-  try {
-    await postgresPool.query("DELETE FROM admin_sessions WHERE token_id = $1", [parsed.tokenId]);
-  } catch (error) {
-    if (!isMissingTableError(error)) {
-      console.error("Admin session revocation failed.", error);
-    }
-  }
+  if (!parsed) return;
+  if (!postgresPool) throw new Error("DATABASE_NOT_CONFIGURED");
+  await postgresPool.query("DELETE FROM admin_sessions WHERE token_id = $1", [parsed.tokenId]);
 }
 
 export function getAdminCookieOptions() {

@@ -1,10 +1,9 @@
 import "server-only";
 
+import { cache } from "react";
 import type { ProductImage } from "../components/site-data";
 import {
-  catalogProducts,
-  getProductBySlug,
-  getRelatedProducts,
+  categoryLabels,
   type CatalogProduct,
   type ProductCategory,
 } from "../components/catalog-data";
@@ -109,70 +108,49 @@ const productColumns = `
   price, status, image, gallery, year, material, condition, provenance
 `;
 
+function database() {
+  if (!postgresPool) throw new Error("DATABASE_NOT_CONFIGURED");
+  return postgresPool;
+}
+
 export async function getCatalogProducts(): Promise<CatalogProduct[]> {
-  if (!postgresPool) {
-    return catalogProducts;
-  }
-
-  try {
-    const result = await postgresPool.query<ProductRow>(
-      `SELECT ${productColumns} FROM products ORDER BY created_at DESC, id ASC`,
-    );
-
-    return result.rows.map(rowToProduct);
-  } catch (error) {
-    console.error("Catalog database read failed; using static catalog fallback.", error);
-    return catalogProducts;
-  }
+  const result = await database().query<ProductRow>(
+    `SELECT ${productColumns} FROM products ORDER BY created_at DESC, id ASC`,
+  );
+  return result.rows.map(rowToProduct);
 }
 
-export async function getCatalogProductBySlug(rawSlug: string): Promise<CatalogProduct | undefined> {
-  const nfcSlug = decodeAndNormalizeSlug(rawSlug);
-  const nfkdSlug = nfcSlug.normalize("NFKD");
+export const getCatalogProductBySlug = cache(async (rawSlug: string) => {
+  const slug = decodeAndNormalizeSlug(rawSlug);
+  const result = await database().query<ProductRow>(
+    `SELECT ${productColumns} FROM products WHERE slug = $1 OR slug = $2 ORDER BY slug = $1 DESC LIMIT 1`,
+    [slug, slug.normalize("NFKD")],
+  );
+  return result.rows[0] ? rowToProduct(result.rows[0]) : undefined;
+});
 
-  if (!postgresPool) {
-    return getProductBySlug(nfcSlug) ?? getProductBySlug(nfkdSlug);
-  }
-
-  try {
-    // รองรับทั้ง NFC (มาตรฐานใหม่) และ NFKD (เผื่อข้อมูลภาษาไทยที่เคยบันทึกไว้ก่อนแก้)
-    const result = await postgresPool.query<ProductRow>(
-      `SELECT ${productColumns} FROM products WHERE slug = $1 OR slug = $2 LIMIT 1`,
-      [nfcSlug, nfkdSlug],
-    );
-
-    return result.rows[0] ? rowToProduct(result.rows[0]) : undefined;
-  } catch (error) {
-    console.error("Catalog product read failed; using static catalog fallback.", error);
-    return getProductBySlug(nfcSlug) ?? getProductBySlug(nfkdSlug);
-  }
+export async function getCatalogPage(category: ProductCategory | null, page: number, limit: number, query = "") {
+  const categories = Object.entries(categoryLabels).filter(([, label]) => label.includes(query)).map(([key]) => key);
+  const match = "(strpos(lower(name || ' ' || short_description), lower($1)) > 0 OR category = ANY($2::text[]))";
+  const pool = database();
+  const [counts, rows] = await Promise.all([
+    pool.query<{ category: ProductCategory; count: number }>(
+      `SELECT category, count(*)::int AS count FROM products WHERE ${match} GROUP BY category`, [query, categories]),
+    pool.query<ProductRow>(
+      `SELECT ${productColumns} FROM products WHERE ${match} AND ($3::text IS NULL OR category = $3)
+       ORDER BY created_at DESC, id ASC LIMIT $4 OFFSET $5`, [query, categories, category, limit, (page - 1) * limit]),
+  ]);
+  const countsByCategory = { gold: 0, coins: 0, amulets: 0, jewelry: 0, watches: 0 };
+  for (const row of counts.rows) countsByCategory[row.category] = row.count;
+  const total = counts.rows.reduce((sum, row) => sum + row.count, 0);
+  return { products: rows.rows.map(rowToProduct), countsByCategory, total, matched: category ? countsByCategory[category] : total };
 }
 
-export async function getFeaturedCatalogProducts(limit = 6): Promise<CatalogProduct[]> {
-  const products = await getCatalogProducts();
-  return products.slice(0, limit);
-}
-
-export async function getRelatedCatalogProducts(product: CatalogProduct, limit = 4): Promise<CatalogProduct[]> {
-  if (!postgresPool) {
-    return getRelatedProducts(product, limit);
-  }
-
-  try {
-    const result = await postgresPool.query<ProductRow>(
-      `SELECT ${productColumns}
-       FROM products
-       WHERE category = $1 AND id <> $2
-       ORDER BY created_at DESC, id ASC
-       LIMIT $3`,
-      [product.category, product.id, limit],
-    );
-
-    return result.rows.map(rowToProduct);
-  } catch (error) {
-    console.error("Related catalog read failed; using static catalog fallback.", error);
-    return getRelatedProducts(product, limit);
-  }
+export async function getRelatedCatalogProducts(product: CatalogProduct, limit = 4) {
+  const result = await database().query<ProductRow>(
+    `SELECT ${productColumns} FROM products WHERE category = $1 AND id <> $2
+     ORDER BY created_at DESC, id ASC LIMIT $3`, [product.category, product.id, limit]);
+  return result.rows.map(rowToProduct);
 }
 
 export async function createCatalogProduct(input: CreateCatalogProductInput): Promise<CatalogProduct> {
@@ -180,11 +158,15 @@ export async function createCatalogProduct(input: CreateCatalogProductInput): Pr
     throw new Error("DATABASE_NOT_CONFIGURED");
   }
 
+  const imageIds = extractProductImageIds([
+    input.image, ...input.gallery.flatMap(item => [item.src, item.poster ?? ""]),
+  ]);
   const result = await postgresPool.query<ProductRow>(
     `INSERT INTO products (
       id, slug, category, name, eyebrow, short_description, description,
       price, status, image, gallery, year, material, condition, provenance
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15)
+    ) SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15
+    WHERE (SELECT count(*) FROM product_images WHERE id = ANY($16::text[])) = cardinality($16::text[])
     RETURNING ${productColumns}`,
     [
       input.id,
@@ -202,9 +184,11 @@ export async function createCatalogProduct(input: CreateCatalogProductInput): Pr
       input.material,
       input.condition,
       input.provenance,
+      imageIds,
     ],
   );
 
+  if (!result.rows[0]) throw new Error("MISSING_IMAGE");
   return rowToProduct(result.rows[0]);
 }
 

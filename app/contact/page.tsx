@@ -1,3 +1,4 @@
+import { pageMeta, store, StructuredData } from "../../lib/seo";
 import Image from "next/image";
 import Link from "next/link";
 import { ContactForm } from "../../components/contact-form";
@@ -6,20 +7,16 @@ import { PublicNav } from "../../components/public-nav";
 import { ShopMap } from "../../components/shop-map";
 import { SiteFooter } from "../../components/site-footer";
 import { shopContact, socialLinks } from "../../components/site-data";
-import { getCatalogProducts } from "../../lib/catalog-repository";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
+export const metadata = pageMeta("/contact", "ติดต่อ KORN & COINS | กร เหรียญทองคำ",
+  `นัดประเมินหรือชมสินค้าที่${shopContact.addressPlace} ${shopContact.addressFloor} โทร ${shopContact.phone}`);
 
-export const metadata = {
-  title: "ติดต่อ KORN & COINS | ทองคำ เหรียญ พระเครื่อง เครื่องประดับ และนาฬิกา",
-};
-
-export default async function ContactPage() {
-  const catalogProducts = await getCatalogProducts();
-
+export default function ContactPage() {
   return (
     <div className="min-h-screen flex flex-col bg-background font-body-md text-on-background">
-      <PublicNav active="services" searchProducts={catalogProducts} variant="contact" mobileMenu />
+      <StructuredData nodes={[store]} />
+      <PublicNav active="services" variant="contact" mobileMenu />
 
       <main className="flex-grow w-full">
         <section className="border-b border-outline-variant bg-surface">
@@ -120,6 +117,23 @@ export default async function ContactPage() {
               </div>
             </div>
           </div>
+        </section>
+        <section className="mx-auto max-w-container px-gutter py-12">
+          <h2 className="font-headline-lg text-headline-lg">คำถามก่อนเข้าร้าน</h2>
+          <dl className="mt-6 space-y-6">
+            <div>
+              <dt className="font-semibold">ร้านกร เหรียญทองคำอยู่ที่ไหน เปิดวันไหนบ้าง?</dt>
+              <dd>ร้านอยู่ที่{shopContact.addressPlace} {shopContact.addressFloor} เปิดทุกวัน โทร <a className="underline" href={shopContact.phoneHref}>{shopContact.phone}</a> เพื่อยืนยันเวลาก่อนเดินทาง</dd>
+            </div>
+            <div>
+              <dt className="font-semibold">ร้านรับประเมินอะไรบ้าง?</dt>
+              <dd>คุณกรและทีมงานรับตรวจสอบทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกา โดยตรวจของจริงก่อนตกลงราคา</dd>
+            </div>
+            <div>
+              <dt className="font-semibold">ต้องเตรียมอะไรเมื่อนัดประเมิน?</dt>
+              <dd>เลือกหัวข้อขอประเมินราคาในแบบฟอร์ม ระบุประเภท รุ่น และสภาพสินค้า หากมีกล่องหรือใบรับประกัน ให้แจ้งทีมงานเพื่อนัดตรวจพร้อมตัวสินค้า</dd>
+            </div>
+          </dl>
         </section>
       </main>
 

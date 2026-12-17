@@ -1,11 +1,13 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { FIELD_LIMITS } from "../lib/inquiry-limits";
 import { Icon } from "./icons";
 import { shopContact } from "./site-data";
 
 export function ContactForm() {
   const [inquiryType, setInquiryType] = useState("");
+  const [length, setLength] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<{ message: string; showFallbackContact: boolean } | null>(null);
   const [isSending, setIsSending] = useState(false);
@@ -46,6 +48,7 @@ export function ContactForm() {
 
       setSubmitted(true);
       form.reset();
+      setLength(0);
       setInquiryType("");
     } catch {
       setError({ message: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ", showFallbackContact: true });
@@ -69,7 +72,7 @@ export function ContactForm() {
               required
               className="input-minimal mt-1 w-full font-body-md text-body-md text-on-surface placeholder:text-ink-faint focus:ring-0"
               id="contact-name"
-              name="name"
+              maxLength={FIELD_LIMITS.name} name="name"
               placeholder="เช่น คุณกมล"
               type="text"
             />
@@ -80,7 +83,7 @@ export function ContactForm() {
               required
               className="input-minimal mt-1 w-full font-body-md text-body-md text-on-surface placeholder:text-ink-faint focus:ring-0"
               id="contact-email"
-              name="email"
+              maxLength={FIELD_LIMITS.email} name="email"
               placeholder="เช่น hello@example.com"
               type="email"
             />
@@ -113,14 +116,15 @@ export function ContactForm() {
 
         <div>
           <label className="block text-xs font-medium text-on-surface-variant" htmlFor="contact-message">รายละเอียด</label>
-          <textarea
+          <textarea onChange={(event) => setLength(event.target.value.length)}
             required
             className="input-minimal mt-1 w-full resize-none font-body-md text-body-md text-on-surface placeholder:text-ink-faint focus:ring-0"
             id="contact-message"
-            name="message"
+            maxLength={FIELD_LIMITS.message} name="message"
             placeholder="ระบุรุ่น สภาพ หรือวันที่ต้องการนัดเข้าชมร้าน"
             rows={4}
           />
+          <p className="text-right text-xs text-on-surface-variant">{length} / {FIELD_LIMITS.message} ตัวอักษร</p>
         </div>
 
         {error ? (

@@ -1,3 +1,4 @@
+import { databaseOptions } from "../lib/database-options.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import pg from "pg";
@@ -7,22 +8,6 @@ const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 
 if (!connectionString) {
   throw new Error("ตั้งค่า DATABASE_URL หรือ DIRECT_URL ก่อนรัน npm run db:migrate");
-}
-
-function shouldUseSsl(url) {
-  if (process.env.DATABASE_SSL === "false") {
-    return false;
-  }
-
-  if (process.env.DATABASE_SSL === "true") {
-    return true;
-  }
-
-  if (/sslmode=(disable|allow)/i.test(url)) {
-    return false;
-  }
-
-  return !/(localhost|127\.0\.0\.1)/i.test(url);
 }
 
 // รันทุกไฟล์ .sql ในโฟลเดอร์ migrations เรียงตามชื่อ พร้อมเก็บประวัติใน schema_migrations
@@ -52,10 +37,7 @@ const migrations = await Promise.all(
   })),
 );
 
-const client = new Client({
-  connectionString,
-  ssl: shouldUseSsl(connectionString) ? { rejectUnauthorized: false } : undefined,
-});
+const client = new Client(databaseOptions(connectionString));
 
 try {
   await client.connect();

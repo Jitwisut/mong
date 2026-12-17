@@ -4,6 +4,9 @@
 
 :root {
   color-scheme: light;
+  --font-cormorant: "Cormorant Garamond Variable";
+  --font-noto-serif-thai: "Noto Serif Thai Variable";
+  --font-ibm-thai: "IBM Plex Sans Thai";
 }
 
 * {

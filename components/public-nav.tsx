@@ -3,8 +3,7 @@
 import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useCallback, useMemo, useState } from "react";
-import { catalogProducts, categoryLabels, type CatalogProduct } from "./catalog-data";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { shopContact } from "./site-data";
 import { useModalDismiss } from "./use-modal-dismiss";
@@ -17,7 +16,6 @@ interface PublicNavProps {
   active?: ActiveNav;
   mobileMenu?: boolean;
   variant?: PublicNavVariant;
-  searchProducts?: CatalogProduct[];
 }
 
 const navItems = [
@@ -39,7 +37,7 @@ const baseSearchItems = [
   { label: "นัดหมายและติดต่อร้าน", description: "พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 · ประเมิน ตรวจสอบ และรับซื้อ–ขาย", href: "/contact" },
 ];
 
-export function PublicNav({ active = null, mobileMenu = true, searchProducts }: PublicNavProps) {
+export function PublicNav({ active = null, mobileMenu = true }: PublicNavProps) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -47,23 +45,42 @@ export function PublicNav({ active = null, mobileMenu = true, searchProducts }: 
   const [query, setQuery] = useState("");
   const { items } = useWishlist();
 
-  const searchItems = useMemo(
-    () => [
-      ...baseSearchItems,
-      ...(searchProducts ?? catalogProducts).map((product) => ({
-        label: product.name,
-        description: `${categoryLabels[product.category]} · ${product.shortDescription}`,
-        href: `/products/${product.slug}`,
-      })),
-    ],
-    [searchProducts],
-  );
+  const [results, setResults] = useState<typeof baseSearchItems>([]);
+  const [status, setStatus] = useState<"loading" | "error" | "ready">("ready");
+  const term = query.trim();
+  const resultsUrl = "/products?q=" + encodeURIComponent(term);
 
-  const filteredSearchItems = useMemo(
-    () => searchItems.filter((item) => `${item.label} ${item.description}`.toLowerCase().includes(query.toLowerCase())),
-    [query, searchItems],
-  );
-  const visibleSearchItems = filteredSearchItems.slice(0, 8);
+  useEffect(() => {
+    setResults([]);
+    if (!searchOpen || !term) {
+      setStatus("ready");
+      return;
+    }
+    setStatus("loading");
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch("/api/search?q=" + encodeURIComponent(term), { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const items = await response.json();
+        if (!controller.signal.aborted) {
+          setResults(items);
+          setStatus("ready");
+        }
+      } catch {
+        if (!controller.signal.aborted) setStatus("error");
+      }
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [term, searchOpen]);
+
+  const visibleSearchItems = [
+    ...baseSearchItems.filter(item => (item.label + " " + item.description).toLowerCase().includes(term.toLowerCase())),
+    ...results,
+  ];
 
   const closeMobileMenu = () => setMenuOpen(false);
   const closeSearch = useCallback(() => {
@@ -96,11 +113,9 @@ export function PublicNav({ active = null, mobileMenu = true, searchProducts }: 
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const firstMatch = visibleSearchItems[0];
-    if (firstMatch) {
-      closeSearch();
-      router.push(firstMatch.href);
-    }
+    if (!term) return;
+    closeSearch();
+    router.push(resultsUrl);
   };
 
   const renderLinks = (placement: "desktop" | "mobile") =>
@@ -138,13 +153,13 @@ export function PublicNav({ active = null, mobileMenu = true, searchProducts }: 
       </div>
 
       <nav className="sticky top-0 z-50 w-full border-b border-outline-variant bg-surface/95 nav-gpu">
-        <div className="mx-auto flex w-full max-w-container items-center justify-between gap-4 px-gutter py-3.5">
-          <Link href="/" className="group flex items-center gap-3 shrink-0" onClick={closeMobileMenu}>
+        <div className="mx-auto flex w-full max-w-container items-center justify-between gap-1 px-2 py-3.5 min-[400px]:gap-4 min-[400px]:px-gutter">
+          <Link href="/" className="group flex items-center gap-1 min-[400px]:gap-3 shrink-0" onClick={closeMobileMenu}>
             <span className="relative h-9 w-9 overflow-hidden rounded-full border border-outline-variant bg-surface-dim shrink-0">
               <Image fill sizes="36px" className="object-cover" src="/images/brand-logo.jpg" alt="ตรา KORN & COINS" />
             </span>
             <span className="flex flex-col leading-none">
-              <span className="font-latin-serif text-[21px] font-semibold tracking-[0.04em] text-on-surface transition-colors group-hover:text-primary sm:text-[23px]">
+              <span className="font-latin-serif text-[16px] min-[360px]:text-[20px] min-[400px]:text-[21px] font-semibold tracking-[0.04em] text-on-surface transition-colors group-hover:text-primary sm:text-[23px]">
                 KORN &amp; COINS
               </span>
               <span className="mt-0.5 hidden text-[11px] text-ink-faint sm:block">กร เหรียญทองคำ</span>
@@ -235,11 +250,11 @@ export function PublicNav({ active = null, mobileMenu = true, searchProducts }: 
               <div className="flex items-center gap-3 border-b border-outline pb-2.5 focus-within:border-primary">
                 <Icon name="search" className="text-on-surface-variant shrink-0" size={18} />
                 <input
-                  autoFocus
+                  aria-label="ค้นหาสินค้า"
                   className="w-full border-0 bg-transparent text-body-lg text-on-surface placeholder:text-ink-faint focus:ring-0"
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="พิมพ์ชื่อรุ่น เช่น เหรียญทอง พระสมเด็จ Patek หรือบริการ"
-                  type="search"
+                  maxLength={120} type="search"
                   value={query}
                 />
               </div>
@@ -260,10 +275,12 @@ export function PublicNav({ active = null, mobileMenu = true, searchProducts }: 
                   </span>
                   <Icon name="chevron-right" className="shrink-0 text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-primary" size={18} />
                 </Link>
-              )) : <p className="py-8 text-center font-body-md text-on-surface-variant">ไม่พบรายการที่ตรงกับคำค้นหา</p>}
-              {filteredSearchItems.length > visibleSearchItems.length ? (
-                <p className="pt-4 text-center text-xs text-ink-faint">แสดง 8 รายการแรก · พิมพ์ชื่อรุ่นหรือหมวดเพื่อกรองให้ละเอียดขึ้น</p>
-              ) : null}
+              )) : null}
+              <p role="status" className="py-3 text-sm">
+                {status === "loading" ? "กำลังค้นหา…" : status === "error" ? "โหลดสินค้าไม่ได้ กรุณาลองอีกครั้ง" :
+                  !visibleSearchItems.length ? "ไม่พบรายการที่ตรงกับคำค้นหา" : ""}
+              </p>
+              {term && <Link className="block py-4 text-primary underline" href={resultsUrl} onClick={closeSearch}>ดูผลค้นหาสินค้าทั้งหมด</Link>}
             </div>
           </section>
         </div>

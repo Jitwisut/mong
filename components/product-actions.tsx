@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useState } from "react";
+import { FormEvent, useCallback, useRef, useState } from "react";
+import { FIELD_LIMITS } from "../lib/inquiry-limits";
 import { Icon } from "./icons";
 import { shopContact } from "./site-data";
 import { useModalDismiss } from "./use-modal-dismiss";
@@ -20,11 +21,16 @@ type DialogMode = "purchase" | "offer" | null;
 
 export function ProductActions({ product }: ProductActionsProps) {
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
+  const [length, setLength] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [isSending, setIsSending] = useState(false);
 
+  const requestId = useRef(0);
   const closeDialog = useCallback(() => {
+    requestId.current++;
+    setIsSending(false);
+    setLength(0);
     setDialogMode(null);
     setSubmitted(false);
     setError("");
@@ -34,6 +40,8 @@ export function ProductActions({ product }: ProductActionsProps) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSending) return;
+    const current = ++requestId.current;
     const form = event.currentTarget;
     const formData = new FormData(form);
 
@@ -57,6 +65,7 @@ export function ProductActions({ product }: ProductActionsProps) {
       });
       const result: unknown = await response.json().catch(() => null);
 
+      if (current !== requestId.current) return;
       if (!response.ok) {
         const apiMessage = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
           ? result.error
@@ -67,9 +76,10 @@ export function ProductActions({ product }: ProductActionsProps) {
 
       setSubmitted(true);
     } catch {
+      if (current !== requestId.current) return;
       setError("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ");
     } finally {
-      setIsSending(false);
+      if (current === requestId.current) setIsSending(false);
     }
   };
 
@@ -129,19 +139,20 @@ export function ProductActions({ product }: ProductActionsProps) {
                 </div>
                 <label className="block">
                   <span className="text-xs font-medium text-on-surface-variant">ชื่อผู้ติดต่อ</span>
-                  <input required className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" name="name" placeholder="เช่น คุณกมล" type="text" />
+                  <input required className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.name} name="name" placeholder="เช่น คุณกมล" type="text" />
                 </label>
                 <label className="block">
                   <span className="text-xs font-medium text-on-surface-variant">เบอร์โทรศัพท์</span>
-                  <input required className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" name="phone" placeholder="08x-xxx-xxxx" type="tel" />
+                  <input required className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.phone} name="phone" placeholder="08x-xxx-xxxx" type="tel" />
                 </label>
                 <label className="block">
                   <span className="text-xs font-medium text-on-surface-variant">อีเมล (ไม่บังคับ)</span>
-                  <input className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" name="email" placeholder="เช่น hello@example.com" type="email" />
+                  <input className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.email} name="email" placeholder="เช่น hello@example.com" type="email" />
                 </label>
                 <label className="block">
                   <span className="text-xs font-medium text-on-surface-variant">ข้อความเพิ่มเติม</span>
-                  <textarea className="input-minimal mt-1 w-full resize-y text-body-md text-on-surface focus:ring-0" name="message" placeholder="ระบุรายละเอียดหรือเวลาที่สะดวกให้ติดต่อกลับ" rows={3} />
+                  <textarea onChange={(event) => setLength(event.target.value.length)} className="input-minimal mt-1 w-full resize-y text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.message} name="message" placeholder="ระบุรายละเอียดหรือเวลาที่สะดวกให้ติดต่อกลับ" rows={3} />
+                  <span className="block text-right text-xs text-on-surface-variant">{length} / {FIELD_LIMITS.message} ตัวอักษร</span>
                 </label>
                 {error ? (
                   <div className="border-l-2 border-error bg-error-container px-4 py-3 text-sm text-on-error-container" role="alert">

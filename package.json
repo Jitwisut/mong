@@ -8,9 +8,16 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/db-migrate.mjs",
-    "db:seed": "tsx scripts/db-seed.ts"
+    "db:seed": "tsx scripts/db-seed.ts",
+    "db:local": "sh scripts/local-db.sh",
+    "db:stop": "sh scripts/local-db.sh stop",
+    "test:storefront": "node scripts/check-storefront.mjs",
+    "db:images": "node scripts/db-images.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/cormorant-garamond": "^5.3.1",
+    "@fontsource-variable/noto-serif-thai": "^5.3.1",
+    "@fontsource/ibm-plex-sans-thai": "^5.3.1",
     "lucide-react": "^0.468.0",
     "next": "^15.4.6",
     "pg": "^8.23.0",
