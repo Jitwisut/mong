@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useRef, useState } from "react";
+import { FacebookHint, prepareInquiry, useFacebookInquiry } from "./facebook-inquiry";
 import { FIELD_LIMITS } from "../lib/inquiry-limits";
 import { Icon } from "./icons";
 import { shopContact } from "./site-data";
@@ -21,8 +22,8 @@ type DialogMode = "purchase" | "offer" | null;
 
 export function ProductActions({ product }: ProductActionsProps) {
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
+  const facebook = useFacebookInquiry();
   const [length, setLength] = useState(0);
-  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [isSending, setIsSending] = useState(false);
 
@@ -32,9 +33,9 @@ export function ProductActions({ product }: ProductActionsProps) {
     setIsSending(false);
     setLength(0);
     setDialogMode(null);
-    setSubmitted(false);
+    facebook.clear();
     setError("");
-  }, []);
+  }, [facebook.clear]);
 
   useModalDismiss(dialogMode !== null, closeDialog);
 
@@ -45,6 +46,11 @@ export function ProductActions({ product }: ProductActionsProps) {
     const form = event.currentTarget;
     const formData = new FormData(form);
 
+    const draft = prepareInquiry(formData, dialogMode === "purchase", product);
+    const openChat = async (saved: boolean) => {
+      const copied = await draft.copied;
+      if (current === requestId.current) facebook.openChat(draft.text, copied, saved);
+    };
     setError("");
     setIsSending(true);
 
@@ -66,6 +72,7 @@ export function ProductActions({ product }: ProductActionsProps) {
       const result: unknown = await response.json().catch(() => null);
 
       if (current !== requestId.current) return;
+      if (response.status >= 500) return await openChat(false);
       if (!response.ok) {
         const apiMessage = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
           ? result.error
@@ -74,10 +81,10 @@ export function ProductActions({ product }: ProductActionsProps) {
         return;
       }
 
-      setSubmitted(true);
+      await openChat(true);
     } catch {
       if (current !== requestId.current) return;
-      setError("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ");
+      await openChat(false);
     } finally {
       if (current === requestId.current) setIsSending(false);
     }
@@ -123,55 +130,53 @@ export function ProductActions({ product }: ProductActionsProps) {
               </button>
             </div>
 
-            {submitted ? (
-              <div className="p-8 text-center">
-                <Icon name="check" className="mx-auto text-tertiary" size={40} />
-                <h3 className="mt-4 font-headline-md text-headline-md text-on-surface">ส่งข้อมูลเรียบร้อยแล้ว</h3>
-                <p className="mt-2 font-body-md text-sm text-on-surface-variant">ทีมงานจะติดต่อกลับโดยเร็วที่สุดที่หมายเลขหรืออีเมลที่แจ้งไว้</p>
-                <button className="btn-ghost mt-6" onClick={closeDialog} type="button">ปิดหน้าต่าง</button>
-              </div>
+            {facebook.panel ? (
+              <div className="p-6">{facebook.panel}</div>
             ) : (
-              <form className="space-y-5 p-6" onSubmit={handleSubmit}>
-                <div className="border-l-2 border-primary bg-surface-container-low px-4 py-3">
-                  <p className="text-xs text-ink-faint">รายการที่สนใจ</p>
-                  <p className="mt-0.5 font-headline-md text-[17px] text-on-surface">{product.name}</p>
-                  <p className="mt-0.5 text-sm font-medium text-primary tabular-nums">{product.price}</p>
-                </div>
-                <label className="block">
-                  <span className="text-xs font-medium text-on-surface-variant">ชื่อผู้ติดต่อ</span>
-                  <input required className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.name} name="name" placeholder="เช่น คุณกมล" type="text" />
-                </label>
-                <label className="block">
-                  <span className="text-xs font-medium text-on-surface-variant">เบอร์โทรศัพท์</span>
-                  <input required className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.phone} name="phone" placeholder="08x-xxx-xxxx" type="tel" />
-                </label>
-                <label className="block">
-                  <span className="text-xs font-medium text-on-surface-variant">อีเมล (ไม่บังคับ)</span>
-                  <input className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.email} name="email" placeholder="เช่น hello@example.com" type="email" />
-                </label>
-                <label className="block">
-                  <span className="text-xs font-medium text-on-surface-variant">ข้อความเพิ่มเติม</span>
-                  <textarea onChange={(event) => setLength(event.target.value.length)} className="input-minimal mt-1 w-full resize-y text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.message} name="message" placeholder="ระบุรายละเอียดหรือเวลาที่สะดวกให้ติดต่อกลับ" rows={3} />
-                  <span className="block text-right text-xs text-on-surface-variant">{length} / {FIELD_LIMITS.message} ตัวอักษร</span>
-                </label>
-                {error ? (
-                  <div className="border-l-2 border-error bg-error-container px-4 py-3 text-sm text-on-error-container" role="alert">
-                    <p>{error}</p>
-                    <p className="mt-2 text-xs text-on-surface-variant">
-                      ติดต่อร้านโดยตรงได้ที่{" "}
-                      <a className="font-medium text-primary underline" href={shopContact.phoneHref}>{shopContact.phone}</a>
-                      {" "}หรือ{" "}
-                      <a className="font-medium text-primary underline" href={shopContact.emailHref}>{shopContact.email}</a>
-                    </p>
+              <form className="p-6" onSubmit={handleSubmit}>
+                <fieldset className="min-w-0 space-y-5" disabled={isSending}>
+                  <div className="border-l-2 border-primary bg-surface-container-low px-4 py-3">
+                    <p className="text-xs text-ink-faint">รายการที่สนใจ</p>
+                    <p className="mt-0.5 font-headline-md text-[17px] text-on-surface">{product.name}</p>
+                    <p className="mt-0.5 text-sm font-medium text-primary tabular-nums">{product.price}</p>
                   </div>
-                ) : null}
-                <button
-                  className="btn-primary w-full disabled:cursor-wait disabled:opacity-60"
-                  disabled={isSending}
-                  type="submit"
-                >
-                  {isSending ? "กำลังส่ง..." : "ส่งข้อมูลให้ทีมงาน"} <Icon name="send" size={16} />
-                </button>
+                  <label className="block">
+                    <span className="text-xs font-medium text-on-surface-variant">ชื่อผู้ติดต่อ</span>
+                    <input required className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.name} name="name" placeholder="เช่น คุณกมล" type="text" />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs font-medium text-on-surface-variant">เบอร์โทรศัพท์</span>
+                    <input required className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.phone} name="phone" placeholder="08x-xxx-xxxx" type="tel" />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs font-medium text-on-surface-variant">อีเมล (ไม่บังคับ)</span>
+                    <input className="input-minimal mt-1 w-full text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.email} name="email" placeholder="เช่น hello@example.com" type="email" />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs font-medium text-on-surface-variant">ข้อความเพิ่มเติม</span>
+                    <textarea onChange={(event) => setLength(event.target.value.length)} className="input-minimal mt-1 w-full resize-y text-body-md text-on-surface focus:ring-0" maxLength={FIELD_LIMITS.message} name="message" placeholder="ระบุรายละเอียดหรือเวลาที่สะดวกให้ติดต่อกลับ" rows={3} />
+                    <span className="block text-right text-xs text-on-surface-variant">{length} / {FIELD_LIMITS.message} ตัวอักษร</span>
+                  </label>
+                  {error ? (
+                    <div className="border-l-2 border-error bg-error-container px-4 py-3 text-sm text-on-error-container" role="alert">
+                      <p>{error}</p>
+                      <p className="mt-2 text-xs text-on-surface-variant">
+                        ติดต่อร้านโดยตรงได้ที่{" "}
+                        <a className="font-medium text-primary underline" href={shopContact.phoneHref}>{shopContact.phone}</a>
+                        {" "}หรือ{" "}
+                        <a className="font-medium text-primary underline" href={shopContact.emailHref}>{shopContact.email}</a>
+                      </p>
+                    </div>
+                  ) : null}
+                  <FacebookHint />
+                  <button
+                    className="btn-primary w-full disabled:cursor-wait disabled:opacity-60"
+                    disabled={isSending}
+                    type="submit"
+                  >
+                    {isSending ? "กำลังส่ง..." : "ส่งข้อมูลและเปิด Messenger"} <Icon name="send" size={16} />
+                  </button>
+                </fieldset>
               </form>
             )}
           </section>
