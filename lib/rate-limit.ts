@@ -1,70 +1,35 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { postgresPool } from "./postgres";
 
-interface Attempt {
-  count: number;
-  expiresAt: number;
+function digest(key: string) {
+  return createHash("sha256").update(key).digest("hex");
 }
 
-type GlobalWithRateLimit = typeof globalThis & {
-  __kornCoinsRateLimit?: Map<string, Attempt>;
-};
-
-const globalForRateLimit = globalThis as GlobalWithRateLimit;
-
-// เก็บในหน่วยความจำของ process เดียว เพียงพอสำหรับร้านที่รันอินสแตนซ์เดียว
-// พร้อมล้างรายการที่หมดอายุและจำกัดขนาด Map เพื่อกัน memory leak
-const MAX_TRACKED_KEYS = 10_000;
-const attempts = globalForRateLimit.__kornCoinsRateLimit ?? new Map<string, Attempt>();
-globalForRateLimit.__kornCoinsRateLimit = attempts;
-
-function pruneExpired(now: number) {
-  for (const [key, entry] of attempts) {
-    if (entry.expiresAt <= now) {
-      attempts.delete(key);
+export async function checkRateLimit(key: string, limit: number, windowMs: number) {
+  if (!postgresPool) return null;
+  try {
+    const { rows } = await postgresPool.query<{ attempts: number; seconds: number }>(
+      `INSERT INTO rate_limits (key_hash, attempts, expires_at)
+       VALUES ($1, 1, NOW() + $2 * INTERVAL '1 millisecond')
+       ON CONFLICT (key_hash) DO UPDATE SET
+         attempts = CASE WHEN rate_limits.expires_at <= NOW() THEN 1 ELSE rate_limits.attempts + 1 END,
+         expires_at = CASE WHEN rate_limits.expires_at <= NOW() THEN EXCLUDED.expires_at ELSE rate_limits.expires_at END
+       RETURNING attempts, CEIL(EXTRACT(EPOCH FROM expires_at - NOW()))::int AS seconds`,
+      [digest(key), windowMs],
+    );
+    if (Math.random() < 0.01) {
+      void postgresPool.query("DELETE FROM rate_limits WHERE expires_at <= NOW()").catch(console.error);
     }
-  }
-
-  // หากยังเกินขีดจำกัด (เช่น โดนยิงสุ่ม key จำนวนมาก) ให้ไล่ลบตัวเก่าสุดออก
-  while (attempts.size >= MAX_TRACKED_KEYS) {
-    const oldestKey = attempts.keys().next().value;
-    if (oldestKey === undefined) {
-      break;
-    }
-    attempts.delete(oldestKey);
+    return { allowed: rows[0].attempts <= limit, retryAfterSeconds: rows[0].seconds };
+  } catch (error) {
+    console.error("Rate limit storage unavailable", error);
+    return null;
   }
 }
 
-export interface RateLimitResult {
-  allowed: boolean;
-  retryAfterSeconds: number;
-}
-
-export function checkRateLimit(key: string, limit: number, windowMs: number): RateLimitResult {
-  const now = Date.now();
-  const existing = attempts.get(key);
-
-  if (!existing || existing.expiresAt <= now) {
-    if (attempts.size >= MAX_TRACKED_KEYS) {
-      pruneExpired(now);
-    }
-    attempts.set(key, { count: 1, expiresAt: now + windowMs });
-    return { allowed: true, retryAfterSeconds: 0 };
-  }
-
-  existing.count += 1;
-
-  if (existing.count > limit) {
-    return {
-      allowed: false,
-      retryAfterSeconds: Math.max(1, Math.ceil((existing.expiresAt - now) / 1000)),
-    };
-  }
-
-  return { allowed: true, retryAfterSeconds: 0 };
-}
-
-export function clearRateLimit(key: string) {
-  attempts.delete(key);
+export async function clearRateLimit(key: string) {
+  await postgresPool?.query("DELETE FROM rate_limits WHERE key_hash = $1", [digest(key)]);
 }
 
 /**
@@ -81,7 +46,7 @@ export function readClientKey(request: Request) {
   }
 
   const cfIp = request.headers.get("cf-connecting-ip")?.trim();
-  if (cfIp && (process.env.CF_PAGES || process.env.TRUST_PROXY === "true")) {
+  if (cfIp && (process.env.CF_PAGES || process.env.TRUST_CLOUDFLARE === "true")) {
     return cfIp;
   }
 

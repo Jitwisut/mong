@@ -31,7 +31,7 @@ function isAllowedImageUrl(url: string) {
     return false;
   }
 
-  return url.startsWith("/images/") || url.startsWith("/api/images/");
+  return url.startsWith("/images/") || /^\/api\/images\/[a-zA-Z0-9_-]{1,100}$/.test(url);
 }
 
 function isAllowedVideoUrl(url: string) {
@@ -78,7 +78,7 @@ function readCategory(value: string): ProductCategory | null {
     นาฬิกา: "watches",
   };
 
-  return categoryMap[value] ?? (isProductCategory(value) ? value : null);
+  return Object.hasOwn(categoryMap, value) ? categoryMap[value] : (isProductCategory(value) ? value : null);
 }
 
 function readGallery(body: JsonRecord, image: string, name: string): ProductImage[] {
@@ -136,6 +136,10 @@ export async function POST(request: Request) {
   const name = readString(rawBody, "name", "title");
   const category = readCategory(readString(rawBody, "category"));
 
+  if (name.length > 200 || readString(rawBody, "id").length > 120) {
+    return NextResponse.json({ error: "ชื่อสินค้ายาวได้ไม่เกิน 200 ตัวอักษร และรหัสไม่เกิน 120 ตัวอักษร" }, { status: 400 });
+  }
+
   if (!name || !category) {
     return NextResponse.json({ error: "กรุณาระบุชื่อสินค้าและหมวดหมู่" }, { status: 400 });
   }
@@ -180,6 +184,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ product }, { status: 201 });
   } catch (error) {
+    if (error instanceof Error && error.message === "MISSING_IMAGE") {
+      return NextResponse.json({ error: "ไม่พบรูปภาพที่เคยอัปโหลด กรุณาเลือกไฟล์ใหม่" }, { status: 400 });
+    }
     if (error instanceof Error && error.message === "DATABASE_NOT_CONFIGURED") {
       return NextResponse.json({ error: "ยังไม่ได้ตั้งค่า DATABASE_URL ใน .env.local" }, { status: 503 });
     }

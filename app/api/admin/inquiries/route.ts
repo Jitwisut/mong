@@ -18,10 +18,10 @@ export async function GET(request: Request) {
   const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(1, parsedLimit), 100) : 25;
   const offset = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0;
 
-  const [inquiries, counts] = await Promise.all([
-    getInquiries(limit, offset),
-    getInquiryCounts(),
-  ]);
-
-  return NextResponse.json({ inquiries, counts });
+  try {
+    const [inquiries, counts] = await Promise.all([getInquiries(limit, offset), getInquiryCounts()]);
+    return NextResponse.json({ inquiries, counts });
+  } catch {
+    return NextResponse.json({ error: "โหลดข้อความไม่ได้ กรุณาลองอีกครั้ง" }, { status: 503 });
+  }
 }

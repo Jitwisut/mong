@@ -1,3 +1,4 @@
+import { absolute, pageMeta, productPath, StructuredData } from "../../../lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,9 +9,9 @@ import { ProductGallery } from "../../../components/product-gallery";
 import { ProductGrid } from "../../../components/product-grid";
 import { PublicNav } from "../../../components/public-nav";
 import { SiteFooter } from "../../../components/site-footer";
-import { getCatalogProductBySlug, getCatalogProducts, getRelatedCatalogProducts } from "../../../lib/catalog-repository";
+import { getCatalogProductBySlug, getRelatedCatalogProducts } from "../../../lib/catalog-repository";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 type ProductDetailPageProps = {
   params: Promise<{ slug: string }>;
@@ -24,15 +25,7 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
     return { title: "ไม่พบสินค้า | KORN & COINS" };
   }
 
-  return {
-    title: `${product.name} | KORN & COINS`,
-    description: product.shortDescription,
-    openGraph: {
-      title: `${product.name} | KORN & COINS`,
-      description: product.shortDescription,
-      images: [{ url: product.image, alt: product.name }],
-    },
-  };
+  return pageMeta(productPath(product.slug), product.name + " | KORN & COINS", product.shortDescription, product.image);
 }
 
 export default async function ProductDetailPage({ params }: ProductDetailPageProps) {
@@ -44,11 +37,19 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   }
 
   const relatedProducts = await getRelatedCatalogProducts(product);
-  const catalogProducts = await getCatalogProducts();
 
   return (
     <div className="min-h-screen flex flex-col bg-background font-body-md text-on-background">
-      <PublicNav active={product.category} searchProducts={catalogProducts} variant="product" mobileMenu />
+      <StructuredData nodes={[
+        { "@type": "Product", name: product.name, description: product.shortDescription, image: absolute(product.image),
+          url: absolute(productPath(product.slug)), category: categoryLabels[product.category], sku: product.id },
+        { "@type": "BreadcrumbList", itemListElement: [
+          { "@type": "ListItem", position: 1, name: "หน้าแรก", item: absolute("/") },
+          { "@type": "ListItem", position: 2, name: categoryLabels[product.category], item: absolute("/products?category=" + product.category) },
+          { "@type": "ListItem", position: 3, name: product.name, item: absolute(productPath(product.slug)) },
+        ] },
+      ]} />
+      <PublicNav active={product.category} variant="product" mobileMenu />
 
       <main className="flex-grow">
         <div className="mx-auto w-full max-w-container px-gutter pt-6 pb-4">
@@ -148,9 +149,4 @@ function ProductSpec({ label, value }: { label: string; value: string }) {
       <dd className="font-medium text-on-surface">{value}</dd>
     </div>
   );
-}
-
-export async function generateStaticParams() {
-  const products = await getCatalogProducts();
-  return products.map((product) => ({ slug: product.slug }));
 }

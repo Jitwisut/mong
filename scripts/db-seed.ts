@@ -1,3 +1,4 @@
+import { databaseOptions } from "../lib/database-options.mjs";
 import { Pool } from "pg";
 import { catalogProducts } from "../components/catalog-data";
 
@@ -7,26 +8,7 @@ if (!connectionString) {
   throw new Error("ตั้งค่า DATABASE_URL ก่อนรัน npm run db:seed");
 }
 
-function shouldUseSsl(url: string) {
-  if (process.env.DATABASE_SSL === "false") {
-    return false;
-  }
-
-  if (process.env.DATABASE_SSL === "true") {
-    return true;
-  }
-
-  if (/sslmode=(disable|allow)/i.test(url)) {
-    return false;
-  }
-
-  return !/(localhost|127\.0\.0\.1)/i.test(url);
-}
-
-const pool = new Pool({
-  connectionString,
-  ssl: shouldUseSsl(connectionString) ? { rejectUnauthorized: false } : undefined,
-});
+const pool = new Pool(databaseOptions(connectionString));
 
 const query = `
   INSERT INTO products (

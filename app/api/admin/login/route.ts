@@ -28,7 +28,11 @@ export async function POST(request: Request) {
 
   // PIN สั้นและเดาได้ง่าย จึงต้องจำกัดจำนวนครั้งไม่ให้ยิงสุ่มรัวๆ
   const clientKey = readClientKey(request);
-  const rateLimit = checkRateLimit(`admin-login:${clientKey}`, MAX_ATTEMPTS, WINDOW_MS);
+  const rateLimit = await checkRateLimit(`admin-login:${clientKey}`, MAX_ATTEMPTS, WINDOW_MS);
+
+  if (!rateLimit) {
+    return NextResponse.json({ error: "ระบบไม่พร้อมใช้งาน", message: "ระบบไม่พร้อมใช้งาน" }, { status: 503 });
+  }
 
   if (!rateLimit.allowed) {
     return NextResponse.json(
@@ -48,9 +52,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "PIN ไม่ถูกต้อง" }, { status: 401 });
   }
 
-  clearRateLimit(`admin-login:${clientKey}`);
-
   try {
+    await clearRateLimit(`admin-login:${clientKey}`);
     const token = await createAdminSession();
     const response = NextResponse.json({ ok: true });
     response.cookies.set(ADMIN_SESSION_COOKIE, token, getAdminCookieOptions());

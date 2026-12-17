@@ -130,7 +130,7 @@ export async function createInquiry(input: CreateInquiryInput): Promise<Inquiry>
 
 export async function getInquiries(limit = 25, offset = 0): Promise<Inquiry[]> {
   if (!postgresPool) {
-    return [];
+    throw new Error("DATABASE_NOT_CONFIGURED");
   }
 
   const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 100);
@@ -138,14 +138,14 @@ export async function getInquiries(limit = 25, offset = 0): Promise<Inquiry[]> {
 
   try {
     const result = await postgresPool.query<InquiryRow>(
-      `SELECT ${inquiryColumns} FROM inquiries ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+      `SELECT ${inquiryColumns} FROM inquiries ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`,
       [safeLimit, safeOffset],
     );
 
     return result.rows.map(rowToInquiry);
   } catch (error) {
     console.error("Inquiry read failed.", error);
-    return [];
+    throw error;
   }
 }
 
@@ -166,7 +166,7 @@ export async function getInquiryCounts(): Promise<InquiryCounts> {
   const empty: InquiryCounts = { total: 0, new: 0, appointments: 0 };
 
   if (!postgresPool) {
-    return empty;
+    throw new Error("DATABASE_NOT_CONFIGURED");
   }
 
   try {
@@ -185,6 +185,6 @@ export async function getInquiryCounts(): Promise<InquiryCounts> {
       : empty;
   } catch (error) {
     console.error("Inquiry count read failed.", error);
-    return empty;
+    throw error;
   }
 }

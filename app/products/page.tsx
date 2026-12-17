@@ -1,4 +1,6 @@
+import { absolute, pageMeta, productPath, StructuredData } from "../../lib/seo";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CatalogFilter } from "../../components/catalog-filter";
 import { ProductGrid } from "../../components/product-grid";
@@ -10,43 +12,45 @@ import {
   type ProductCategory,
 } from "../../components/catalog-data";
 import { SiteFooter } from "../../components/site-footer";
-import { getCatalogProducts } from "../../lib/catalog-repository";
+import { getCatalogPage } from "../../lib/catalog-repository";
 
 type CatalogPageProps = {
-  searchParams: Promise<{ category?: string | string[] }>;
+  searchParams: Promise<{ category?: string | string[]; page?: string | string[]; q?: string | string[] }>;
 };
 
-function readCategory(value: string | string[] | undefined): ProductCategory | null {
-  const category = Array.isArray(value) ? value[0] : value;
-  return isProductCategory(category) ? category : null;
+const pageSize = 12;
+
+function readFilters(params: Awaited<CatalogPageProps["searchParams"]>) {
+  const { category, page = "1", q = "" } = params;
+  if (category !== undefined && (typeof category !== "string" || !isProductCategory(category))) notFound();
+  if (typeof page !== "string" || !/^[1-9][0-9]{0,6}$/.test(page) || typeof q !== "string" || q.length > 120) notFound();
+  return { category: category ?? null, page: Number(page), query: q.trim() };
+}
+
+function catalogUrl(category: ProductCategory | null, page: number, query: string) {
+  const params = new URLSearchParams();
+  if (category) params.set("category", category);
+  if (page > 1) params.set("page", String(page));
+  if (query) params.set("q", query);
+  return params.size ? "/products?" + params : "/products";
 }
 
 export async function generateMetadata({ searchParams }: CatalogPageProps): Promise<Metadata> {
   const params = await searchParams;
-  const category = readCategory(params.category);
+  const { category, page, query } = readFilters(params);
   const title = category ? `${categoryLabels[category]} | KORN & COINS` : "แคตตาล็อกสินค้า | KORN & COINS";
 
-  return {
-    title,
-    description: category ? categoryDescriptions[category] : "เลือกชมทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหลายรายการจาก KORN & COINS",
-  };
+  const description = category ? categoryDescriptions[category] : "เลือกชมทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาจาก KORN & COINS";
+  const meta = pageMeta(catalogUrl(category, page, query), page > 1 ? title + " · หน้า " + page : title, description);
+  return query ? { ...meta, robots: { index: false, follow: true } } : meta;
 }
 
 export default async function CatalogPage({ searchParams }: CatalogPageProps) {
   const params = await searchParams;
-  const selectedCategory = readCategory(params.category);
-  const catalogProducts = await getCatalogProducts();
-  const products = selectedCategory
-    ? catalogProducts.filter((product) => product.category === selectedCategory)
-    : catalogProducts;
-
-  const countsByCategory = catalogProducts.reduce<Record<ProductCategory, number>>(
-    (counts, product) => {
-      counts[product.category] = (counts[product.category] ?? 0) + 1;
-      return counts;
-    },
-    { gold: 0, coins: 0, amulets: 0, jewelry: 0, watches: 0 },
-  );
+  const { category: selectedCategory, page, query } = readFilters(params);
+  const { products, countsByCategory, total, matched } = await getCatalogPage(selectedCategory, page, pageSize, query);
+  const pages = Math.ceil(matched / pageSize);
+  if (page > 1 && page > pages) notFound();
 
   const heading = selectedCategory ? categoryLabels[selectedCategory] : "แคตตาล็อกทั้งหมด";
   const intro = selectedCategory
@@ -55,7 +59,13 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
 
   return (
     <div className="min-h-screen flex flex-col bg-background font-body-md text-on-background">
-      <PublicNav active={selectedCategory} searchProducts={catalogProducts} variant="product" mobileMenu />
+      {!query && <StructuredData nodes={[{
+        "@type": "CollectionPage", name: heading, url: absolute(catalogUrl(selectedCategory, page, query)),
+        mainEntity: { "@type": "ItemList", itemListElement: products.map((product, index) => ({
+          "@type": "ListItem", position: index + 1, name: product.name, url: absolute(productPath(product.slug)),
+        })) },
+      }]} />}
+      <PublicNav active={selectedCategory} variant="product" mobileMenu />
 
       <main className="flex-grow">
         <section className="border-b border-outline-variant bg-surface">
@@ -89,13 +99,13 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
 
             <div className="mt-8 flex flex-col justify-between gap-4 border-b border-outline-variant md:flex-row md:items-end">
               <div className="flex flex-wrap gap-x-6 gap-y-1" aria-label="ตัวกรองหมวดสินค้า">
-                <CatalogFilter active={!selectedCategory} count={catalogProducts.length} href="/products" label="ทั้งหมด" />
+                <CatalogFilter active={!selectedCategory} count={total} href={catalogUrl(null, 1, query)} label="ทั้งหมด" />
                 {(Object.keys(categoryLabels) as ProductCategory[]).map((category) => (
                   <CatalogFilter
                     key={category}
                     active={selectedCategory === category}
                     count={countsByCategory[category]}
-                    href={`/products?category=${category}`}
+                    href={catalogUrl(category, 1, query)}
                     label={categoryLabels[category]}
                   />
                 ))}
@@ -111,7 +121,15 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         </section>
 
         <section className="mx-auto w-full max-w-container px-gutter py-12 md:py-16">
-          <ProductGrid products={products} />
+          {query && <p className="mb-6 break-words">ผลค้นหา “{query}” · {matched} รายการ <Link href="/products" className="underline">ล้างคำค้น</Link></p>}
+          <ProductGrid products={products} startIndex={(page - 1) * pageSize} />
+          {pages > 1 && (
+            <nav aria-label="หน้าสินค้า" className="mt-10 flex items-center justify-center gap-4 text-sm">
+              {page > 1 && <Link className="py-4 underline" href={catalogUrl(selectedCategory, page - 1, query)}>ก่อนหน้า</Link>}
+              <span>หน้า {page} จาก {pages}</span>
+              {page < pages && <Link className="py-4 underline" href={catalogUrl(selectedCategory, page + 1, query)}>ถัดไป</Link>}
+            </nav>
+          )}
         </section>
       </main>
 

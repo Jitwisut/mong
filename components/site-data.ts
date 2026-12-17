@@ -59,7 +59,7 @@ export const categories: Category[] = [
   {
     id: 1,
     name: "ทองคำ",
-    description: "ทองคำแท่งและทองรูปพรรณ อยู่ระหว่างจัดเตรียมรายการ สอบถามราคาทองวันนี้ได้โดยตรง",
+    description: "ทองคำแท่งและทองรูปพรรณ สอบถามราคาทองวันนี้ได้โดยตรง",
     image: "/images/coin-red-case.jpg",
     alt: "เหรียญทองคำจำนวนมากในตลับสีแดง",
     href: "/products?category=gold",

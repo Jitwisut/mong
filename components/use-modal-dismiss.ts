@@ -45,9 +45,30 @@ export function useModalDismiss(open: boolean, onClose: () => void) {
       return;
     }
 
+    const previous = document.activeElement;
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+    if (!dialog) return;
+    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'a[href],button:enabled,input:enabled,textarea:enabled,select:enabled,[tabindex="0"]',
+    )).filter(element => element.getClientRects().length > 0);
+    const focusFirst = () => (dialog.querySelector<HTMLElement>("input[type=search]") ?? controls()[0])?.focus();
+    focusFirst();
+    const observer = new MutationObserver(() => {
+      if (!dialog.contains(document.activeElement)) focusFirst();
+    });
+    observer.observe(dialog, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onClose();
+      } else if (event.key === "Tab") {
+        const elements = controls();
+        const first = elements[0];
+        const last = elements.at(-1);
+        if (!dialog.contains(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
       }
     };
 
@@ -56,7 +77,9 @@ export function useModalDismiss(open: boolean, onClose: () => void) {
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
+      observer.disconnect();
       unlockBodyScroll();
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
     };
   }, [open, onClose]);
 }

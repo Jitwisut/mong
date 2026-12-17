@@ -56,8 +56,13 @@ export function DashboardActions({
   };
 
   const logout = async () => {
-    await fetch("/api/admin/logout", { method: "POST" });
-    window.location.assign("/");
+    try {
+      const response = await fetch("/api/admin/logout", { method: "POST" });
+      if (!response.ok) throw new Error();
+      window.location.replace("/");
+    } catch {
+      setStatus("ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง");
+    }
   };
 
   const publishDisabled = isSubmitting || isUploading || !databaseConfigured;

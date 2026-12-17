@@ -47,7 +47,7 @@ const sectionDescriptions: Record<AdminSection, string> = {
   "add-item": "เพิ่มข้อมูลของสะสมเข้าสู่แคตตาล็อกหน้าร้าน",
   inventory: "ตรวจสอบและจัดการรายการสินค้าที่แสดงอยู่บนเว็บ",
   sales: "ติดตามข้อความสอบถามและการนัดหมายเข้าชมหน้าร้าน",
-  settings: "ดูและเตรียมข้อมูลติดต่อประจำร้าน",
+  settings: "ดูข้อมูลติดต่อประจำร้าน",
 };
 
 const sidebarItems: Array<{ label: string; section: AdminSection; icon: IconName }> = [
@@ -593,7 +593,7 @@ function AdminAddItemPanel({
           year: draft.year.trim(),
           material: draft.material.trim(),
           condition: draft.condition.trim(),
-          status: draft.listingType === "auction" ? "เปิดประมูล" : "ราคาคงที่",
+          status: draft.listingType === "auction" ? "ติดต่อร้านเพื่อนัดประมูล" : "ราคาคงที่",
           price,
         }),
       });
@@ -705,7 +705,7 @@ function AdminAddItemPanel({
               value={draft.galleryTwo}
             />
           </div>
-          <p className="mt-3 text-xs leading-6 text-ink-faint">กดที่กรอบเพื่อเลือกไฟล์ ระบบจะย่อขนาดให้อัตโนมัติแล้วอัปโหลดทันที รอจนขึ้นว่า &ldquo;อัปโหลดแล้ว&rdquo; ก่อนกดบันทึก</p>
+          <p className="mt-3 text-xs leading-6 text-ink-faint">กดที่กรอบเพื่อเลือกไฟล์ ระบบจะย่อขนาดให้อัตโนมัติแล้วอัปโหลดทันที รอจนขึ้นว่า &ldquo;อัปโหลดแล้ว&rdquo; ก่อนกดบันทึก รูปที่ยังไม่เผยแพร่เกิน 30 วันอาจถูกล้าง กรุณาเก็บไฟล์ต้นฉบับไว้</p>
         </FormSection>
 
         <FormSection icon="info" title="03. รายละเอียดวัตถุสะสม">
@@ -748,10 +748,10 @@ function AdminAddItemPanel({
             />
             <ListingType
               checked={draft.listingType === "auction"}
-              description="ให้ตลาดเป็นผู้กำหนดราคา พร้อมนัดหมายรอบประมูล"
+              description="ลูกค้าติดต่อร้านเพื่อนัดประมูล เว็บไซต์ไม่รับการเสนอราคา"
               icon="gavel"
               onChange={() => updateField("listingType", "auction")}
-              title="เปิดประมูล"
+              title="ติดต่อร้านเพื่อนัดประมูล"
               value="auction"
             />
           </div>
@@ -1069,7 +1069,7 @@ function AdminSales({
                     <p className="mt-0.5 text-xs text-on-surface-variant tabular-nums">
                       {[inquiry.phone, inquiry.email].filter(Boolean).join(" · ") || "ไม่ได้ระบุช่องทางติดต่อ"}
                     </p>
-                    {inquiry.message ? <p className="mt-2 max-w-md text-sm text-on-surface-variant">{inquiry.message}</p> : null}
+                    {inquiry.message ? <p className="mt-2 max-w-md whitespace-pre-wrap break-words text-sm text-on-surface-variant">{inquiry.message}</p> : null}
                   </td>
                   <td className="whitespace-nowrap px-5 py-4 text-sm text-on-surface-variant">
                     <span className="block">{inquiryKindLabels[inquiry.kind]}</span>
@@ -1124,33 +1124,13 @@ function AdminSales({
 }
 
 function AdminSettings() {
-  const [saved, setSaved] = useState(false);
-
   return (
-    <section className="space-y-6" id="settings">
-      <div className="border-b border-outline-variant pb-5">
-        <p className="text-xs font-medium text-primary">ข้อมูลประจำร้าน</p>
-        <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">ตั้งค่าข้อมูลร้าน</h2>
-        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">เตรียมข้อมูลติดต่อสำหรับเชื่อมเข้าฐานข้อมูลร้านค้าในขั้นถัดไป</p>
-      </div>
-      <form
-        className="max-w-2xl space-y-6 border border-outline-variant bg-surface-container-lowest p-6 md:p-8"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setSaved(true);
-        }}
-      >
-        <TextField id="store-name" label="ชื่อร้าน" placeholder="KORN & COINS · กร เหรียญทองคำ" />
-        <TextField id="store-phone" label="เบอร์โทรศัพท์" placeholder={shopContact.phone} />
-        <TextField id="store-email" label="อีเมล" placeholder={shopContact.email} />
-        <div className="flex flex-wrap items-center gap-4">
-          <button className="btn-primary" type="submit">บันทึกการตั้งค่า</button>
-          {saved ? <p className="text-sm font-medium text-tertiary" role="status">บันทึกข้อมูลในหน้าจอนี้แล้ว</p> : null}
-        </div>
-        <p className="border-l-2 border-primary-fixed bg-surface-container-low px-4 py-3 text-xs leading-6 text-on-surface-variant">
-          หมายเหตุ: ปุ่มนี้เป็นการทำงานระดับหน้าจอเท่านั้น หากต้องการให้ข้อมูลคงอยู่ทุกเครื่อง ต้องเชื่อมฐานข้อมูล
-        </p>
-      </form>
+    <section className="space-y-4" id="settings">
+      <h2 className="font-headline-lg text-headline-lg">ข้อมูลประจำร้าน</h2>
+      <p>ข้อมูลที่แสดงบนเว็บไซต์ (อ่านอย่างเดียว)</p>
+      <p>KORN &amp; COINS · กร เหรียญทองคำ</p>
+      <p>{shopContact.phone} · {shopContact.email}</p>
+      <p>{shopContact.addressPlace} {shopContact.addressFloor}</p>
     </section>
   );
 }

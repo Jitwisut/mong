@@ -1,3 +1,4 @@
+import { absolute, pageMeta, store, StructuredData } from "../lib/seo";
 import Image from "next/image";
 import Link from "next/link";
 import { categoryLabels, type ProductCategory } from "../components/catalog-data";
@@ -5,9 +6,12 @@ import { ProductGrid } from "../components/product-grid";
 import { PublicNav } from "../components/public-nav";
 import { categories, shopContact, shopGallery } from "../components/site-data";
 import { SiteFooter } from "../components/site-footer";
-import { getCatalogProducts } from "../lib/catalog-repository";
+import { getCatalogPage } from "../lib/catalog-repository";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
+
+export const metadata = pageMeta("/", "KORN & COINS · กร เหรียญทองคำ | ทองคำ เหรียญ พระเครื่อง เครื่องประดับ และนาฬิกา",
+  "รับซื้อ ขาย ประเมิน และตรวจสอบทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหรูที่พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7");
 
 const categoryKeyById: Record<number, ProductCategory> = {
   1: "gold",
@@ -36,17 +40,8 @@ const housePrinciples = [
 ];
 
 export default async function HomePage() {
-  const catalogProducts = await getCatalogProducts();
-  const spotlightProduct = catalogProducts[0];
-  const gridFeaturedProducts = catalogProducts.slice(1, 7);
-
-  const categoryCounts = catalogProducts.reduce<Record<ProductCategory, number>>(
-    (counts, product) => {
-      counts[product.category] = (counts[product.category] ?? 0) + 1;
-      return counts;
-    },
-    { gold: 0, coins: 0, amulets: 0, jewelry: 0, watches: 0 },
-  );
+  const { products, countsByCategory: categoryCounts, total } = await getCatalogPage(null, 1, 7);
+  const [spotlightProduct, ...gridFeaturedProducts] = products;
 
   // จัดลำดับหมวดเด่น 2 หมวดใหญ่ด้านบน และอีก 3 หมวดรองด้านล่างให้มีจังหวะแบบหน้าหนังสือ
   const leadCategories = categories.slice(1, 3); // เหรียญ,ธนบัตร & พระเครื่อง
@@ -54,7 +49,8 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen bg-background text-on-background antialiased">
-      <PublicNav active="home" mobileMenu searchProducts={catalogProducts} />
+      <StructuredData nodes={[store, { "@type": "WebSite", url: absolute("/"), name: store.name, inLanguage: "th", publisher: { "@id": store["@id"] } }]} />
+      <PublicNav active="home" mobileMenu />
 
       <main>
         {/* 1. Opening Editorial Spread */}
@@ -130,7 +126,7 @@ export default async function HomePage() {
               className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary transition-colors hover:text-primary-container hover:underline underline-offset-4 tabular-nums"
               href="/products"
             >
-              ดูทั้งหมด {catalogProducts.length} รายการ <span aria-hidden="true">→</span>
+              ดูทั้งหมด {total} รายการ <span aria-hidden="true">→</span>
             </Link>
           </div>
 

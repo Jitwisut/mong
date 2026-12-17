@@ -1,3 +1,4 @@
+import { FIELD_LIMITS } from "../../../lib/inquiry-limits";
 import { NextResponse } from "next/server";
 import { createInquiry, inquiryTopicLabels, isInquiryKind } from "../../../lib/inquiry-repository";
 import { isDatabaseConfigured } from "../../../lib/postgres";
@@ -11,17 +12,6 @@ const INQUIRY_WINDOW_MS = 10 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_ALLOWED_CHARS = /^[0-9+\-()\s]+$/;
 
-const FIELD_LIMITS = {
-  topic: 40,
-  name: 120,
-  email: 200,
-  phone: 40,
-  message: 4000,
-  productId: 120,
-  productName: 200,
-  productSlug: 200,
-} as const;
-
 type JsonRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -30,7 +20,7 @@ function isRecord(value: unknown): value is JsonRecord {
 
 function readField(body: JsonRecord, key: keyof typeof FIELD_LIMITS) {
   const value = body[key];
-  return typeof value === "string" ? value.trim().slice(0, FIELD_LIMITS[key]) : "";
+  return typeof value === "string" ? value.trim() : "";
 }
 
 function isValidPhone(phone: string) {
@@ -52,7 +42,11 @@ export async function POST(request: Request) {
   }
 
   const clientKey = readClientKey(request);
-  const rateLimit = checkRateLimit(`inquiries:${clientKey}`, MAX_INQUIRIES_PER_WINDOW, INQUIRY_WINDOW_MS);
+  const rateLimit = await checkRateLimit(`inquiries:${clientKey}`, MAX_INQUIRIES_PER_WINDOW, INQUIRY_WINDOW_MS);
+
+  if (!rateLimit) {
+    return NextResponse.json({ error: "ระบบไม่พร้อมใช้งาน", message: "ระบบไม่พร้อมใช้งาน" }, { status: 503 });
+  }
 
   if (!rateLimit.allowed) {
     return NextResponse.json(
@@ -67,6 +61,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
   }
 
+  for (const [key, max] of Object.entries(FIELD_LIMITS)) {
+    const value = rawBody[key];
+    if (typeof value === "string" && value.trim().length > max) {
+      return NextResponse.json({ error: `กรุณากรอกข้อมูลไม่เกิน ${max} ตัวอักษร`, field: key }, { status: 400 });
+    }
+  }
+
   const kind = typeof rawBody.kind === "string" && isInquiryKind(rawBody.kind) ? rawBody.kind : null;
   const topic = readField(rawBody, "topic");
   const name = readField(rawBody, "name");
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "ประเภทคำขอไม่ถูกต้อง" }, { status: 400 });
   }
 
-  if (topic && !(topic in inquiryTopicLabels)) {
+  if (topic && !Object.hasOwn(inquiryTopicLabels, topic)) {
     return NextResponse.json({ error: "หัวข้อที่เลือกไม่ถูกต้อง" }, { status: 400 });
   }
 
