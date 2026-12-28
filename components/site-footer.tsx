@@ -112,7 +112,7 @@ export function SiteFooter({ variant: _variant }: SiteFooterProps) {
 
         <div className="mt-12 flex flex-col gap-2 border-t border-outline-variant pt-6 text-xs text-ink-faint sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} KORN &amp; COINS · กร เหรียญทองคำ สงวนลิขสิทธิ์</p>
-          <p>พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 · นัดเข้าชมองค์จริงได้ทุกวัน</p>
+          <p>พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 · นัดเข้าชมองค์จริงได้วันอังคาร–อาทิตย์</p>
         </div>
       </div>
     </footer>

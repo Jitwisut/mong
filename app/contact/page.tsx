@@ -55,7 +55,7 @@ export default function ContactPage() {
               หน้าร้านและการติดต่อ
             </h1>
             <p className="mt-3 max-w-2xl font-body-lg text-body-lg text-on-surface-variant">
-              สอบถามราคา ขอประเมิน ฝากขาย หรือนัดหมายเข้าชมองค์จริงที่พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 คุยตรงกับคุณกรและทีมงานได้ทุกวัน
+              สอบถามราคา ขอประเมิน ฝากขาย หรือนัดหมายเข้าชมองค์จริงที่พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 คุยตรงกับคุณกรและทีมงานได้เลย
             </p>
           </div>
         </section>
@@ -119,7 +119,7 @@ export default function ContactPage() {
         <section className="border-t border-outline-variant bg-surface-container-low">
           <div className="mx-auto grid max-w-container grid-cols-1 items-center gap-10 px-gutter py-14 lg:grid-cols-12 lg:py-16">
             <div className="order-2 flex flex-col gap-4 lg:order-1 lg:col-span-5">
-              <p className="text-xs font-medium text-primary">ยินดีต้อนรับทุกวัน</p>
+              <p className="text-xs font-medium text-primary">ยินดีต้อนรับวันอังคาร–อาทิตย์</p>
               <h2 className="font-headline-lg text-headline-lg text-on-surface">
                 แวะมาพูดคุยเรื่องของสะสมกับเรา
               </h2>

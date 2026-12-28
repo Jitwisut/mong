@@ -40,7 +40,7 @@ export const shopContact = {
   addressPostalCode: "11000",
   opens: "10:00",
   closes: "17:00",
-  hoursLabel: "เปิดทุกวัน 10:00–17:00 น.",
+  hoursLabel: "เปิดอังคาร–อาทิตย์ 10:00–17:00 น. (ปิดวันจันทร์)",
   mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`,
   // ใช้ embed แบบไม่ต้องมี API key เพื่อไม่ต้องผูกกับบัญชี Google Cloud
   mapEmbedUrl: `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&hl=th&z=17&output=embed`,

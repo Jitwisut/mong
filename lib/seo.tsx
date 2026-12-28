@@ -43,7 +43,7 @@ export const store = {
   },
   openingHoursSpecification: {
     "@type": "OpeningHoursSpecification",
-    dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    dayOfWeek: ["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
     opens: shopContact.opens, closes: shopContact.closes,
   },
   hasMap: shopContact.mapUrl, sameAs: socialLinks.map(link => link.href),
