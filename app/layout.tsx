@@ -13,6 +13,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "KORN & COINS · กร เหรียญทองคำ | ทองคำ เหรียญ พระเครื่อง เครื่องประดับ และนาฬิกา",
   description: "ร้าน KORN & COINS (กร เหรียญทองคำ) พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 รับซื้อ ขาย ประเมิน และตรวจสอบทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหรู",
+  verification: { google: "obpkL2dt9IcP0O72PoLV5XC4lnLBHmOUnvSgrcY0F2w" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
