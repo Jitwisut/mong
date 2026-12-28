@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { categoryLabels } from "../../../components/catalog-data";
 import { Icon } from "../../../components/icons";
+import { productSpecs } from "../../../components/product-fields";
 import { ProductActions } from "../../../components/product-actions";
 import { ProductGallery } from "../../../components/product-gallery";
 import { ProductGrid } from "../../../components/product-grid";
@@ -40,11 +41,13 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   }
 
   const relatedProducts = await getRelatedCatalogProducts(product);
+  // ไม่แสดงข้อความสั้นซ้ำ ถ้าเป็นประโยคเดียวกับต้นรายละเอียด
+  const showSummary = !product.description.replace(/\s+/g, " ").startsWith(product.shortDescription.replace(/…$/, ""));
 
   return (
     <div className="min-h-screen flex flex-col bg-background font-body-md text-on-background">
       <StructuredData nodes={[
-        { "@type": "Product", name: product.name, description: product.shortDescription, image: absolute(product.image),
+        { "@type": "Product", name: product.name, description: product.shortDescription || product.description || undefined, image: absolute(product.image),
           url: absolute(productPath(product.slug)), category: categoryLabels[product.category], sku: product.id,
           offers: productOffer(product.price, productPath(product.slug)) },
         breadcrumbs(["หน้าแรก", "/"], [categoryLabels[product.category], "/products?category=" + product.category],
@@ -84,7 +87,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               <h1 className="mt-5 font-display-lg text-[30px] leading-snug text-on-surface xl:text-[38px]">
                 {product.name}
               </h1>
-              <p className="mt-3 font-body-lg text-body-lg text-on-surface-variant">{product.shortDescription}</p>
+              {showSummary ? <p className="mt-3 font-body-lg text-body-lg text-on-surface-variant">{product.shortDescription}</p> : null}
 
               <div className="mt-7 border-t border-outline-variant pt-5">
                 <p className="text-xs text-ink-faint">ราคาอ้างอิง</p>
@@ -94,12 +97,12 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
               <dl className="my-7 divide-y divide-outline-variant border-y border-outline-variant text-sm">
                 <ProductSpec label="หมวดหมู่" value={categoryLabels[product.category]} />
-                <ProductSpec label="ปี / รุ่น" value={product.year} />
-                <ProductSpec label="วัสดุ" value={product.material} />
-                <ProductSpec label="สภาพ" value={product.condition} />
+                {productSpecs(product).map(spec => <ProductSpec key={spec.key} label={spec.label} value={spec.value} />)}
               </dl>
 
-              <p className="mb-7 font-body-md leading-relaxed text-on-surface-variant">{product.description}</p>
+              {product.description ? (
+                <p className="mb-7 whitespace-pre-line font-body-md leading-relaxed text-on-surface-variant">{product.description}</p>
+              ) : null}
 
               <ProductActions key={product.id} product={product} />
 

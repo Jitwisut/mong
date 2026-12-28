@@ -10,7 +10,7 @@ interface DashboardActionsProps {
   isSubmitting?: boolean;
   isUploading?: boolean;
   databaseConfigured?: boolean;
-  onSaveDraft?: () => { ok: boolean; message: string };
+  publishLabel?: string;
   onPublish?: () => void;
   onAddNew?: () => void;
 }
@@ -22,7 +22,7 @@ export function DashboardActions({
   isSubmitting = false,
   isUploading = false,
   databaseConfigured = true,
-  onSaveDraft,
+  publishLabel = "ลงสินค้าบนเว็บ",
   onPublish,
   onAddNew,
 }: DashboardActionsProps) {
@@ -32,27 +32,12 @@ export function DashboardActions({
     setStatus(null);
   }, [title]);
 
-  const saveDraft = () => {
-    if (onSaveDraft) {
-      const result = onSaveDraft();
-      setStatus(result.message);
-      return;
-    }
-
-    setStatus("ไม่พบฟอร์มสำหรับบันทึกร่าง");
-  };
-
   const publishListing = () => {
     if (isSubmitting || isUploading || !databaseConfigured) {
       return;
     }
 
-    if (onPublish) {
-      onPublish();
-      return;
-    }
-
-    setStatus("ส่งรายการให้ทีมงานตรวจสอบแล้ว");
+    onPublish?.();
   };
 
   const logout = async () => {
@@ -66,11 +51,11 @@ export function DashboardActions({
   };
 
   const publishDisabled = isSubmitting || isUploading || !databaseConfigured;
-  const publishLabel = isSubmitting
+  const buttonLabel = isSubmitting
     ? "กำลังบันทึก..."
     : isUploading
       ? "กำลังอัปโหลดรูป..."
-      : "เผยแพร่รายการ";
+      : publishLabel;
 
   return (
     <div className="static z-40 flex flex-shrink-0 flex-col items-start gap-3 border-b border-outline-variant bg-surface-container-lowest px-gutter py-4 sm:flex-row sm:items-center sm:justify-between md:sticky md:top-0">
@@ -89,23 +74,14 @@ export function DashboardActions({
           ออกจากระบบ
         </button>
         {showListingActions ? (
-          <>
-            <button
-              className="btn-ghost flex-1 min-h-11 whitespace-nowrap px-5 py-2.5 sm:flex-none"
-              onClick={saveDraft}
-              type="button"
-            >
-              บันทึกร่าง
-            </button>
-            <button
-              className="btn-primary flex-1 min-h-11 whitespace-nowrap px-5 py-2.5 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
-              disabled={publishDisabled}
-              onClick={publishListing}
-              type="button"
-            >
-              {publishLabel} <Icon name="arrow-right" size={16} />
-            </button>
-          </>
+          <button
+            className="btn-primary max-sm:hidden flex-1 min-h-11 whitespace-nowrap px-5 py-2.5 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
+            disabled={publishDisabled}
+            onClick={publishListing}
+            type="button"
+          >
+            {buttonLabel} <Icon name="arrow-right" size={16} />
+          </button>
         ) : (
           <button
             className="btn-primary min-h-11 w-full whitespace-nowrap px-5 py-2.5 sm:w-auto"

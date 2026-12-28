@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { AdminDashboard } from "../../components/admin-dashboard";
 import { AdminPinGate } from "../../components/admin-pin-gate";
-import { isAdminAuthConfigured, verifyAdminSession, ADMIN_SESSION_COOKIE } from "../../lib/admin-auth";
+import {
+  ADMIN_SESSION_COOKIE,
+  getAdminAuthStatus,
+  verifyAdminSession,
+} from "../../lib/admin-auth";
 import { getCatalogProducts } from "../../lib/catalog-repository";
 import { getInquiries, getInquiryCounts } from "../../lib/inquiry-repository";
-import { isDatabaseConfigured } from "../../lib/postgres";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +20,12 @@ export const metadata: Metadata = {
 export default async function AdminPage() {
   const cookieStore = await cookies();
   const sessionToken = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+  const [isAuthenticated, authStatus] = await Promise.all([
+    verifyAdminSession(sessionToken),
+    getAdminAuthStatus(),
+  ]);
 
-  if (await verifyAdminSession(sessionToken)) {
+  if (isAuthenticated) {
     const [products, inquiries, inquiryCounts] = await Promise.all([
       getCatalogProducts(),
       getInquiries(),
@@ -27,13 +34,22 @@ export default async function AdminPage() {
 
     return (
       <AdminDashboard
-        databaseConfigured={isDatabaseConfigured()}
+        databaseConfigured={authStatus.databaseConfigured}
         inquiries={inquiries}
         inquiryCounts={inquiryCounts}
+        pinSource={authStatus.pinSource}
+        pinUpdatedAt={authStatus.pinUpdatedAt}
         products={products}
       />
     );
   }
 
-  return <AdminPinGate configured={isAdminAuthConfigured()} />;
+  return (
+    <AdminPinGate
+      configured={authStatus.configured}
+      databaseConfigured={authStatus.databaseConfigured}
+      sessionSecretConfigured={authStatus.sessionSecretConfigured}
+      storageUnavailable={authStatus.storageUnavailable}
+    />
+  );
 }

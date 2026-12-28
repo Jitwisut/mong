@@ -3,16 +3,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
-import { categoryLabels, type CatalogProduct, type ProductCategory } from "./catalog-data";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AdminProductForm } from "./admin-product-form";
+import { categoryLabels, type CatalogProduct } from "./catalog-data";
 import { DashboardActions } from "./dashboard-actions";
 import { Icon, type IconName } from "./icons";
 import { MobileDashboardMenu, type AdminSection } from "./mobile-dashboard-menu";
 import { shopContact } from "./site-data";
-import { UploadArea } from "./upload-area";
+import type { AdminPinSource } from "../lib/admin-auth";
 import type { Inquiry, InquiryCounts, InquiryStatus } from "../lib/inquiry-repository";
-
-const DRAFT_STORAGE_KEY = "korn-coins-draft";
 
 const inquiryKindLabels: Record<Inquiry["kind"], string> = {
   contact: "ติดต่อทั่วไป",
@@ -44,10 +43,10 @@ const sectionLabels: Record<AdminSection, string> = {
 
 const sectionDescriptions: Record<AdminSection, string> = {
   overview: "จัดการแคตตาล็อกและตรวจสอบข้อความลูกค้าจากพื้นที่เดียว",
-  "add-item": "เพิ่มข้อมูลของสะสมเข้าสู่แคตตาล็อกหน้าร้าน",
+  "add-item": "เลือกประเภท ใส่รูป ชื่อ และราคา ก็ลงขายได้เลย",
   inventory: "ตรวจสอบและจัดการรายการสินค้าที่แสดงอยู่บนเว็บ",
   sales: "ติดตามข้อความสอบถามและการนัดหมายเข้าชมหน้าร้าน",
-  settings: "ดูข้อมูลติดต่อประจำร้าน",
+  settings: "จัดการลิงก์ตั้งรหัส PIN ส่วนตัวสำหรับเจ้าของร้าน และดูข้อมูลติดต่อประจำร้าน",
 };
 
 const sidebarItems: Array<{ label: string; section: AdminSection; icon: IconName }> = [
@@ -57,123 +56,6 @@ const sidebarItems: Array<{ label: string; section: AdminSection; icon: IconName
   { label: "การขาย", section: "sales", icon: "receipt" },
   { label: "ตั้งค่า", section: "settings", icon: "settings" },
 ];
-
-const subcategoriesByCategory: Record<string, string[]> = {
-  ทองคำ: ["ทองคำแท่ง", "ทองรูปพรรณ", "ทองโบราณ"],
-  เหรียญ: ["เหรียญทอง", "เหรียญเงิน", "เหรียญที่ระลึก", "เหรียญเกรดดิ้ง NGC / PCGS"],
-  ธนบัตร: ["ธนบัตรที่ระลึก", "ธนบัตรเก่าหายาก", "ธนบัตรเลขสวย"],
-  พระเครื่อง: ["พระเนื้อผง", "พระเนื้อดิน", "พระเนื้อโลหะ", "เหรียญพระเกจิ"],
-  วัตถุมงคล: ["เครื่องราง", "พระบูชา", "วัตถุมงคลเลี่ยมทอง"],
-  เครื่องประดับ: ["เพชรและอัญมณี", "เครื่องประดับทองโบราณ", "เครื่องเงินโบราณ", "ของสะสมวินเทจ"],
-  นาฬิกา: ["นาฬิกาหรูบุรุษ", "นาฬิกาหรูสุภาพสตรี", "นาฬิกาวินเทจ"],
-};
-
-const defaultSubcategories = [
-  "ทองคำแท่ง",
-  "เหรียญทอง",
-  "เหรียญที่ระลึก",
-  "พระเนื้อผง",
-  "พระเนื้อโลหะ",
-  "เพชรและอัญมณี",
-  "นาฬิกาหรูบุรุษ",
-];
-
-interface AddItemDraft {
-  category: string;
-  subcategory: string;
-  title: string;
-  slug: string;
-  shortDescription: string;
-  year: string;
-  material: string;
-  condition: string;
-  description: string;
-  listingType: "fixed" | "auction";
-  price: string;
-  image: string;
-  galleryOne: string;
-  galleryTwo: string;
-  savedAt: string;
-}
-
-const emptyDraft: AddItemDraft = {
-  category: "",
-  subcategory: "",
-  title: "",
-  slug: "",
-  shortDescription: "",
-  year: "",
-  material: "",
-  condition: "",
-  description: "",
-  listingType: "fixed",
-  price: "",
-  image: "",
-  galleryOne: "",
-  galleryTwo: "",
-  savedAt: "",
-};
-
-function readStoredDraft(): AddItemDraft | null {
-  try {
-    const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
-    if (!raw) {
-      return null;
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) {
-      return null;
-    }
-
-    const data = parsed as Record<string, unknown>;
-    const str = (key: string) => (typeof data[key] === "string" ? data[key] : "");
-    const listingType = data.listingType === "auction" ? "auction" : "fixed";
-    const safeUrl = (val: string) => (val.startsWith("/images/") || val.startsWith("/api/images/") ? val : "");
-
-    const restored: AddItemDraft = {
-      category: str("category"),
-      subcategory: str("subcategory"),
-      title: str("title"),
-      slug: str("slug"),
-      shortDescription: str("shortDescription"),
-      year: str("year"),
-      material: str("material"),
-      condition: str("condition"),
-      description: str("description"),
-      listingType,
-      price: str("price"),
-      image: safeUrl(str("image")),
-      galleryOne: safeUrl(str("galleryOne")),
-      galleryTwo: safeUrl(str("galleryTwo")),
-      savedAt: str("savedAt"),
-    };
-
-    const hasAnyContent = Boolean(
-      restored.category ||
-      restored.title ||
-      restored.slug ||
-      restored.shortDescription ||
-      restored.description ||
-      restored.price ||
-      restored.image ||
-      restored.galleryOne ||
-      restored.galleryTwo,
-    );
-
-    return hasAnyContent ? restored : null;
-  } catch {
-    return null;
-  }
-}
-
-function clearStoredDraft() {
-  try {
-    window.localStorage.removeItem(DRAFT_STORAGE_KEY);
-  } catch {
-    /* ข้ามหากเบราว์เซอร์บล็อก storage */
-  }
-}
 
 function formatThaiTimestamp(iso: string) {
   const date = new Date(iso);
@@ -197,16 +79,25 @@ interface AdminDashboardProps {
   databaseConfigured: boolean;
   inquiries: Inquiry[];
   inquiryCounts: InquiryCounts;
+  pinSource?: AdminPinSource;
+  pinUpdatedAt?: string | null;
 }
 
-export function AdminDashboard({ products, databaseConfigured, inquiries, inquiryCounts }: AdminDashboardProps) {
+export function AdminDashboard({
+  products,
+  databaseConfigured,
+  inquiries,
+  inquiryCounts,
+  pinSource = "env",
+  pinUpdatedAt = null,
+}: AdminDashboardProps) {
   const [activeSection, setActiveSection] = useState<AdminSection>("overview");
   const [catalogItems, setCatalogItems] = useState<CatalogProduct[]>(products);
   const [isSubmittingItem, setIsSubmittingItem] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<CatalogProduct | null>(null);
   const [inventoryNotice, setInventoryNotice] = useState<string | null>(null);
   const addItemFormRef = useRef<HTMLFormElement>(null);
-  const saveDraftHandlerRef = useRef<(() => { ok: boolean; message: string }) | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -228,11 +119,13 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
 
   const selectSection = useCallback((section: AdminSection) => {
     setActiveSection(section);
+    setEditingProduct(null);
     if (section !== "inventory") {
       setInventoryNotice(null);
     }
     if (typeof window !== "undefined") {
       window.history.replaceState(null, "", `#${section}`);
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
   }, []);
 
@@ -240,19 +133,20 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
     addItemFormRef.current?.requestSubmit();
   };
 
-  const handleSaveDraft = () => {
-    if (saveDraftHandlerRef.current) {
-      return saveDraftHandlerRef.current();
-    }
-
-    return { ok: false, message: "ไม่พบฟอร์มสำหรับบันทึกร่าง" };
+  const editProduct = (product: CatalogProduct) => {
+    selectSection("add-item");
+    setEditingProduct(product);
   };
 
-  const handleProductCreated = (product: CatalogProduct) => {
-    setCatalogItems((current) => [product, ...current.filter((item) => item.id !== product.id)]);
-    setInventoryNotice(`เพิ่ม "${product.name}" เข้าสู่แคตตาล็อกเรียบร้อยแล้ว`);
+  const handleProductSaved = (product: CatalogProduct) => {
+    setCatalogItems((current) => editingProduct
+      ? current.map((item) => item.id === product.id ? product : item)
+      : [product, ...current]);
+    setInventoryNotice(editingProduct ? `บันทึกการแก้ไข "${product.name}" แล้ว` : `ลงสินค้า "${product.name}" บนเว็บแล้ว`);
+    setEditingProduct(null);
     setActiveSection("inventory");
     window.history.replaceState(null, "", "#inventory");
+    window.scrollTo({ top: 0, behavior: "instant" });
     router.refresh();
   };
 
@@ -317,26 +211,35 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
       <main className="flex min-h-0 flex-1 flex-col bg-background">
         <DashboardActions
           databaseConfigured={databaseConfigured}
-          description={sectionDescriptions[activeSection]}
+          description={editingProduct ? editingProduct.name : sectionDescriptions[activeSection]}
           isSubmitting={isSubmittingItem}
           isUploading={isUploadingImage}
           onAddNew={() => selectSection("add-item")}
           onPublish={activeSection === "add-item" ? submitAddItem : undefined}
-          onSaveDraft={activeSection === "add-item" ? handleSaveDraft : undefined}
+          publishLabel={editingProduct ? "บันทึกการแก้ไข" : "ลงสินค้าบนเว็บ"}
           showListingActions={activeSection === "add-item"}
-          title={sectionLabels[activeSection]}
+          title={editingProduct ? "แก้ไขสินค้า" : sectionLabels[activeSection]}
         />
         <div className="flex-1 overflow-y-auto p-gutter md:p-10">
           <div className="mx-auto max-w-5xl pb-16">
-            {activeSection === "overview" ? <AdminOverview onSelect={selectSection} products={catalogItems} databaseConfigured={databaseConfigured} /> : null}
+            {activeSection === "overview" ? (
+              <AdminOverview
+                databaseConfigured={databaseConfigured}
+                onSelect={selectSection}
+                pinSource={pinSource}
+                products={catalogItems}
+              />
+            ) : null}
             {activeSection === "add-item" ? (
-              <AdminAddItemPanel
+              <AdminProductForm
                 databaseConfigured={databaseConfigured}
                 formRef={addItemFormRef}
-                onCreated={handleProductCreated}
+                key={editingProduct?.id ?? "new"}
+                onCancel={() => selectSection("inventory")}
+                onSaved={handleProductSaved}
                 onSubmittingChange={setIsSubmittingItem}
                 onUploadingChange={setIsUploadingImage}
-                saveDraftRef={saveDraftHandlerRef}
+                product={editingProduct}
               />
             ) : null}
             {activeSection === "inventory" ? (
@@ -344,11 +247,18 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
                 databaseConfigured={databaseConfigured}
                 initialNotice={inventoryNotice}
                 onDeleted={handleProductDeleted}
+                onEdit={editProduct}
                 products={catalogItems}
               />
             ) : null}
             {activeSection === "sales" ? <AdminSales counts={inquiryCounts} databaseConfigured={databaseConfigured} inquiries={inquiries} /> : null}
-            {activeSection === "settings" ? <AdminSettings /> : null}
+            {activeSection === "settings" ? (
+              <AdminSettings
+                databaseConfigured={databaseConfigured}
+                pinSource={pinSource}
+                pinUpdatedAt={pinUpdatedAt}
+              />
+            ) : null}
           </div>
         </div>
       </main>
@@ -360,10 +270,12 @@ function AdminOverview({
   onSelect,
   products,
   databaseConfigured,
+  pinSource,
 }: {
   onSelect: (section: AdminSection) => void;
   products: CatalogProduct[];
   databaseConfigured: boolean;
+  pinSource: AdminPinSource;
 }) {
   const goldCount = products.filter((product) => product.category === "gold").length;
   const coinCount = products.filter((product) => product.category === "coins").length;
@@ -412,7 +324,12 @@ function AdminOverview({
         <div className="border border-outline-variant bg-surface-container-lowest p-6">
           <h3 className="font-headline-md text-headline-md text-on-surface">สถานะการทำงาน</h3>
           <ul className="mt-4 space-y-2.5 text-sm text-on-surface-variant">
-            <li className="flex items-center gap-2.5"><Icon name="check" className="text-tertiary shrink-0" size={16} /> ระบบยืนยันตัวตนด้วย PIN ทำงานปกติ</li>
+            <li className="flex items-center gap-2.5">
+              <Icon name="check" className={pinSource === "database" ? "text-tertiary shrink-0" : "text-primary-fixed-dim shrink-0"} size={16} />
+              {pinSource === "database"
+                ? "เจ้าของร้านตั้งรหัส PIN ส่วนตัวแบบเข้ารหัสแล้ว"
+                : "กำลังใช้ PIN เริ่มต้นจากระบบ (สามารถส่งลิงก์ให้เจ้าของร้านตั้ง PIN ส่วนตัวได้ในหน้าตั้งค่า)"}
+            </li>
             <li className="flex items-center gap-2.5"><Icon name="check" className="text-tertiary shrink-0" size={16} /> หน้าแคตตาล็อกสาธารณะพร้อมแสดงผล</li>
             <li className="flex items-center gap-2.5">
               <Icon name="check" className={databaseConfigured ? "text-tertiary shrink-0" : "text-primary-fixed-dim shrink-0"} size={16} />
@@ -438,377 +355,18 @@ function AdminStat({ icon, label, value, detail }: { icon: IconName; label: stri
   );
 }
 
-function AdminAddItemPanel({
-  databaseConfigured,
-  formRef,
-  onCreated,
-  onSubmittingChange,
-  onUploadingChange,
-  saveDraftRef,
-}: {
-  databaseConfigured: boolean;
-  formRef: RefObject<HTMLFormElement | null>;
-  onCreated: (product: CatalogProduct) => void;
-  onSubmittingChange: (submitting: boolean) => void;
-  onUploadingChange: (uploading: boolean) => void;
-  saveDraftRef: RefObject<(() => { ok: boolean; message: string }) | null>;
-}) {
-  const [draft, setDraft] = useState<AddItemDraft>(emptyDraft);
-  const [restoredFromTime, setRestoredFromTime] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [uploadingSlots, setUploadingSlots] = useState<{ image: boolean; galleryOne: boolean; galleryTwo: boolean }>({
-    image: false,
-    galleryOne: false,
-    galleryTwo: false,
-  });
-  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
-
-  const isUploading = uploadingSlots.image || uploadingSlots.galleryOne || uploadingSlots.galleryTwo;
-
-  useEffect(() => {
-    onUploadingChange(isUploading);
-    return () => onUploadingChange(false);
-  }, [isUploading, onUploadingChange]);
-
-  useEffect(() => {
-    onSubmittingChange(isSubmitting);
-    return () => onSubmittingChange(false);
-  }, [isSubmitting, onSubmittingChange]);
-
-  useEffect(() => {
-    const stored = readStoredDraft();
-    if (stored) {
-      setDraft(stored);
-      setRestoredFromTime(stored.savedAt ? formatThaiTimestamp(stored.savedAt) : "ก่อนหน้านี้");
-    }
-  }, []);
-
-  const draftRef = useRef(draft);
-  useEffect(() => {
-    draftRef.current = draft;
-  }, [draft]);
-
-  useEffect(() => {
-    saveDraftRef.current = () => {
-      try {
-        const snapshot: AddItemDraft = { ...draftRef.current, savedAt: new Date().toISOString() };
-        window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(snapshot));
-        setRestoredFromTime(formatThaiTimestamp(snapshot.savedAt));
-        return { ok: true, message: "บันทึกร่างเรียบร้อยแล้ว — ข้อมูลจะถูกกู้คืนเมื่อกลับมาหน้านี้" };
-      } catch {
-        return { ok: false, message: "บันทึกร่างไม่สำเร็จ เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล" };
-      }
-    };
-
-    return () => {
-      saveDraftRef.current = null;
-    };
-  }, [saveDraftRef]);
-
-  const updateField = <K extends keyof AddItemDraft>(key: K, value: AddItemDraft[K]) => {
-    setDraft((current) => {
-      if (key === "category") {
-        const nextCategory = String(value);
-        const allowedSubs = subcategoriesByCategory[nextCategory] ?? defaultSubcategories;
-        const nextSub = allowedSubs.includes(current.subcategory) ? current.subcategory : "";
-        return { ...current, category: nextCategory, subcategory: nextSub };
-      }
-      return { ...current, [key]: value };
-    });
-  };
-
-  const resetDraft = () => {
-    clearStoredDraft();
-    setDraft(emptyDraft);
-    setRestoredFromTime(null);
-    setFeedback(null);
-  };
-
-  const subcategoryOptions = subcategoriesByCategory[draft.category] ?? defaultSubcategories;
-
-  const submitProduct = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    if (isSubmitting) {
-      return;
-    }
-
-    if (!databaseConfigured) {
-      setFeedback({ tone: "error", message: "ยังไม่ได้ตั้งค่า DATABASE_URL จึงไม่สามารถบันทึกสินค้าได้" });
-      return;
-    }
-
-    if (isUploading) {
-      setFeedback({ tone: "error", message: "กรุณารอให้การอัปโหลดรูปภาพเสร็จสิ้นก่อนบันทึก" });
-      return;
-    }
-
-    setIsSubmitting(true);
-    setFeedback(null);
-
-    const categoryMap: Record<string, ProductCategory> = {
-      ทองคำ: "gold",
-      เหรียญ: "coins",
-      ธนบัตร: "coins",
-      พระเครื่อง: "amulets",
-      วัตถุมงคล: "amulets",
-      เครื่องประดับ: "jewelry",
-      นาฬิกา: "watches",
-    };
-
-    const categoryLabel = draft.category.trim();
-    const name = draft.title.trim();
-    const description = draft.description.trim();
-    const category = categoryMap[categoryLabel] ?? categoryLabel;
-    const subcategory = draft.subcategory.trim();
-    const rawPrice = draft.price.trim();
-    const priceNumber = Number(rawPrice);
-    const price = rawPrice && Number.isFinite(priceNumber) && priceNumber > 0
-      ? `฿${new Intl.NumberFormat("th-TH").format(priceNumber)}`
-      : "สอบถามราคา";
-    const image = draft.image.trim();
-    const gallery = [image, draft.galleryOne.trim(), draft.galleryTwo.trim()]
-      .filter(Boolean)
-      .map((src, index) => ({ id: index, src, alt: name }));
-
-    if (!image) {
-      setFeedback({ tone: "error", message: "กรุณาอัปโหลดภาพหลักก่อนบันทึกสินค้า" });
-      setIsSubmitting(false);
-      return;
-    }
-
-    try {
-      const response = await fetch("/api/admin/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slug: draft.slug.trim(),
-          category,
-          name,
-          eyebrow: [categoryLabel, subcategory].filter(Boolean).join(" · "),
-          shortDescription: draft.shortDescription.trim(),
-          description,
-          image,
-          gallery,
-          year: draft.year.trim(),
-          material: draft.material.trim(),
-          condition: draft.condition.trim(),
-          status: draft.listingType === "auction" ? "ติดต่อร้านเพื่อนัดประมูล" : "ราคาคงที่",
-          price,
-        }),
-      });
-      const result: unknown = await response.json().catch(() => null);
-      const resultMessage = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
-        ? result.error
-        : "บันทึกสินค้าไม่สำเร็จ";
-
-      if (!response.ok) {
-        setFeedback({ tone: "error", message: resultMessage });
-        return;
-      }
-
-      clearStoredDraft();
-      setDraft(emptyDraft);
-      setRestoredFromTime(null);
-      if (typeof result === "object" && result !== null && "product" in result) {
-        onCreated((result as { product: CatalogProduct }).product);
-      }
-    } catch {
-      setFeedback({ tone: "error", message: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่" });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  return (
-    <section className="space-y-8" id="add-item">
-      <div className="border-b border-outline-variant pb-5">
-        <p className="text-xs font-medium text-primary">ลงรายการสะสมใหม่</p>
-        <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">เพิ่มข้อมูลของสะสม</h2>
-        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">กรอกข้อมูลและแนบรูปภาพสินค้า จากนั้นกดบันทึกเพื่อเผยแพร่ลงแคตตาล็อกหน้าร้าน</p>
-      </div>
-
-      {!databaseConfigured ? (
-        <p className="border-l-2 border-error bg-error-container px-4 py-3 text-sm text-on-error-container" role="alert">
-          ยังไม่ได้ตั้งค่า <code>DATABASE_URL</code> ระบบจึงยังอัปโหลดรูปและบันทึกสินค้าใหม่ไม่ได้
-        </p>
-      ) : null}
-
-      {restoredFromTime ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-outline bg-surface-container-lowest px-4 py-3" role="status">
-          <p className="text-sm text-on-surface">
-            กำลังใช้งานข้อมูลร่างที่บันทึกไว้เมื่อ <span className="font-semibold text-primary tabular-nums">{restoredFromTime}</span>
-          </p>
-          <button
-            className="inline-flex min-h-10 items-center border border-outline px-3 py-1 text-xs font-medium text-on-surface transition-colors hover:border-error hover:text-error"
-            onClick={resetDraft}
-            type="button"
-          >
-            ล้างร่าง
-          </button>
-        </div>
-      ) : null}
-
-      <form ref={formRef} className="space-y-10 border border-outline-variant bg-surface-container-lowest p-6 md:p-10" onSubmit={submitProduct}>
-        <FormSection icon="category" title="01. การจัดหมวดหมู่">
-          <div className="grid grid-cols-1 gap-6 pt-2 md:grid-cols-2">
-            <SelectField
-              id="category"
-              label="หมวดหมู่หลัก"
-              onChange={(value) => updateField("category", value)}
-              options={["ทองคำ", "เหรียญ", "ธนบัตร", "พระเครื่อง", "วัตถุมงคล", "เครื่องประดับ", "นาฬิกา"]}
-              placeholder="เลือกหมวดหมู่..."
-              required
-              value={draft.category}
-            />
-            <SelectField
-              id="subcategory"
-              label="หมวดหมู่ย่อย"
-              onChange={(value) => updateField("subcategory", value)}
-              options={subcategoryOptions}
-              placeholder="เลือกหมวดหมู่ย่อย..."
-              value={draft.subcategory}
-            />
-          </div>
-        </FormSection>
-
-        <FormSection icon="images" title="02. รูปภาพสินค้า" aside="ภาพหลักจำเป็นต้องมี">
-          <div className="grid grid-cols-2 gap-4 pt-2 sm:h-[380px] sm:grid-cols-3">
-            <UploadArea
-              className="col-span-2 min-h-[220px] sm:row-span-2 sm:min-h-0"
-              detail="JPEG, PNG หรือ WebP"
-              disabled={!databaseConfigured}
-              icon="image-plus"
-              label="อัปโหลดภาพหลัก"
-              large
-              name="image"
-              onChange={(url) => updateField("image", url)}
-              onUploadingChange={(uploading) => setUploadingSlots((prev) => ({ ...prev, image: uploading }))}
-              value={draft.image}
-            />
-            <UploadArea
-              className="min-h-[140px] sm:min-h-0"
-              disabled={!databaseConfigured}
-              label="ภาพรายละเอียด"
-              name="galleryOne"
-              onChange={(url) => updateField("galleryOne", url)}
-              onUploadingChange={(uploading) => setUploadingSlots((prev) => ({ ...prev, galleryOne: uploading }))}
-              value={draft.galleryOne}
-            />
-            <UploadArea
-              className="min-h-[140px] sm:min-h-0"
-              disabled={!databaseConfigured}
-              label="ภาพประกอบ"
-              name="galleryTwo"
-              onChange={(url) => updateField("galleryTwo", url)}
-              onUploadingChange={(uploading) => setUploadingSlots((prev) => ({ ...prev, galleryTwo: uploading }))}
-              value={draft.galleryTwo}
-            />
-          </div>
-          <p className="mt-3 text-xs leading-6 text-ink-faint">กดที่กรอบเพื่อเลือกไฟล์ ระบบจะย่อขนาดให้อัตโนมัติแล้วอัปโหลดทันที รอจนขึ้นว่า &ldquo;อัปโหลดแล้ว&rdquo; ก่อนกดบันทึก รูปที่ยังไม่เผยแพร่เกิน 30 วันอาจถูกล้าง กรุณาเก็บไฟล์ต้นฉบับไว้</p>
-        </FormSection>
-
-        <FormSection icon="info" title="03. รายละเอียดวัตถุสะสม">
-          <div className="space-y-6 pt-2">
-            <TextField id="title" label="ชื่อรายการ" large onChange={(value) => updateField("title", value)} placeholder="เช่น เหรียญทองคำรุ่นหายาก" required value={draft.title} />
-            <TextField id="slug" label="Slug สำหรับ URL" onChange={(value) => updateField("slug", value)} placeholder="เช่น phra-somdej-รุ่นพิเศษ" required value={draft.slug} />
-            <TextField id="shortDescription" label="คำอธิบายสั้น" onChange={(value) => updateField("shortDescription", value)} placeholder="ข้อความสั้นสำหรับแสดงในแคตตาล็อก" value={draft.shortDescription} />
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              <TextField id="year" label="ยุค / ปี" onChange={(value) => updateField("year", value)} placeholder="เช่น พ.ศ. 2500" value={draft.year} />
-              <TextField id="material" label="วัสดุหลัก" onChange={(value) => updateField("material", value)} placeholder="เช่น ทองคำ 96.5%" value={draft.material} />
-              <SelectField id="condition" label="สภาพสินค้า" onChange={(value) => updateField("condition", value)} options={["ใหม่ / ไม่ผ่านการใช้งาน", "ดีเยี่ยม", "ดีตามอายุ", "ต้องบูรณะ"]} placeholder="เลือกสภาพสินค้า..." value={draft.condition} />
-            </div>
-          </div>
-        </FormSection>
-
-        <FormSection icon="history" title="04. ที่มาและประวัติ">
-          <div className="pt-2">
-            <label className="block text-xs font-medium text-on-surface-variant" htmlFor="description">รายละเอียดและเรื่องราวของชิ้นงาน</label>
-            <textarea
-              className="mt-2.5 w-full resize-y border border-outline-variant bg-surface p-4 font-body-md text-body-md text-on-surface placeholder:text-ink-faint focus:border-primary focus:ring-0"
-              id="description"
-              name="description"
-              onChange={(event) => updateField("description", event.target.value)}
-              placeholder="เล่าที่มา ประวัติการครอบครอง และจุดเด่นของชิ้นงาน เพื่อช่วยให้นักสะสมตัดสินใจได้อย่างมั่นใจ"
-              rows={5}
-              value={draft.description}
-            />
-          </div>
-        </FormSection>
-
-        <FormSection icon="landmark" title="05. รูปแบบการขาย">
-          <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
-            <ListingType
-              checked={draft.listingType === "fixed"}
-              description="กำหนดราคาที่ชัดเจน เหมาะสำหรับชิ้นงานที่มีมูลค่าอ้างอิง"
-              icon="tag"
-              onChange={() => updateField("listingType", "fixed")}
-              title="ราคาคงที่"
-              value="fixed"
-            />
-            <ListingType
-              checked={draft.listingType === "auction"}
-              description="ลูกค้าติดต่อร้านเพื่อนัดประมูล เว็บไซต์ไม่รับการเสนอราคา"
-              icon="gavel"
-              onChange={() => updateField("listingType", "auction")}
-              title="ติดต่อร้านเพื่อนัดประมูล"
-              value="auction"
-            />
-          </div>
-          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div>
-              <label className="block text-xs font-medium text-on-surface-variant" htmlFor="price">ราคาประเมิน / ราคาที่ต้องการ (บาท)</label>
-              <div className="mt-2 flex items-center border-b border-outline-variant focus-within:border-primary">
-                <span aria-hidden="true" className="shrink-0 font-headline-lg text-headline-lg text-ink-faint">฿</span>
-                <input
-                  className="admin-price-input w-full border-0 bg-transparent py-2 pl-3 font-headline-lg text-headline-lg text-on-surface tabular-nums focus:border-0 focus:ring-0"
-                  id="price"
-                  min="0"
-                  name="price"
-                  onChange={(event) => updateField("price", event.target.value)}
-                  placeholder="0.00"
-                  step="0.01"
-                  type="number"
-                  value={draft.price}
-                />
-              </div>
-            </div>
-          </div>
-        </FormSection>
-
-        {feedback ? (
-          <p
-            className={`border-l-2 px-4 py-3 text-sm ${
-              feedback.tone === "success" ? "border-tertiary bg-tertiary-container text-on-tertiary-container" : "border-error bg-error-container text-on-error-container"
-            }`}
-            role="status"
-          >
-            {feedback.message}
-          </p>
-        ) : null}
-
-        <button
-          className="btn-primary min-h-11 disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={isSubmitting || isUploading || !databaseConfigured}
-          type="submit"
-        >
-          {isSubmitting ? "กำลังบันทึก..." : isUploading ? "กำลังอัปโหลดรูป..." : "บันทึกสินค้า"} <Icon name="arrow-right" size={16} />
-        </button>
-      </form>
-    </section>
-  );
-}
-
 function AdminInventory({
   products,
   databaseConfigured,
   initialNotice,
   onDeleted,
+  onEdit,
 }: {
   products: CatalogProduct[];
   databaseConfigured: boolean;
   initialNotice: string | null;
   onDeleted: (deletedId: string) => void;
+  onEdit: (product: CatalogProduct) => void;
 }) {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(
@@ -859,7 +417,7 @@ function AdminInventory({
       <div className="border-b border-outline-variant pb-5">
         <p className="text-xs font-medium text-primary">คลังสินค้าหน้าร้าน</p>
         <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">รายการสินค้าปัจจุบัน</h2>
-        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">กดชื่อรายการเพื่อเปิดดูหน้าสินค้าสาธารณะ หรือกดลบเพื่อเอาออกจากแคตตาล็อก</p>
+        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">กดชื่อรายการเพื่อเปิดดูหน้าสินค้าสาธารณะ กดแก้ไขเพื่อเปลี่ยนราคาหรือข้อมูล หรือกดลบเพื่อเอาออกจากเว็บ</p>
       </div>
 
       {!databaseConfigured ? (
@@ -884,9 +442,9 @@ function AdminInventory({
           <thead className="border-b border-outline-variant bg-surface-container-low">
             <tr className="text-xs font-medium text-on-surface-variant">
               <th className="px-5 py-3.5">รายการ</th>
-              <th className="px-5 py-3.5">หมวดหมู่</th>
-              <th className="px-5 py-3.5">สถานะ</th>
-              <th className="px-5 py-3.5 text-right">ราคา</th>
+              <th className="hidden px-5 py-3.5 sm:table-cell">หมวดหมู่</th>
+              <th className="hidden px-5 py-3.5 sm:table-cell">สถานะ</th>
+              <th className="hidden px-5 py-3.5 text-right sm:table-cell">ราคา</th>
               <th className="px-5 py-3.5 text-right">จัดการ</th>
             </tr>
           </thead>
@@ -898,18 +456,27 @@ function AdminInventory({
                     {product.name}
                   </Link>
                   <p className="mt-0.5 max-w-md text-xs text-on-surface-variant">{product.shortDescription}</p>
+                  <p className="mt-1 text-sm font-semibold text-on-surface tabular-nums sm:hidden">{product.price}</p>
                 </td>
-                <td className="whitespace-nowrap px-5 py-4 text-sm text-on-surface-variant">{categoryLabels[product.category]}</td>
-                <td className="whitespace-nowrap px-5 py-4">
+                <td className="hidden whitespace-nowrap px-5 py-4 text-sm sm:table-cell text-on-surface-variant">{categoryLabels[product.category]}</td>
+                <td className="hidden whitespace-nowrap px-5 py-4 sm:table-cell">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
                     <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />
                     {product.status}
                   </span>
                 </td>
-                <td className="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-on-surface tabular-nums">{product.price}</td>
-                <td className="whitespace-nowrap px-5 py-4 text-right">
+                <td className="hidden whitespace-nowrap px-5 py-4 text-right text-sm sm:table-cell font-semibold text-on-surface tabular-nums">{product.price}</td>
+                <td className="px-5 py-4 text-right sm:whitespace-nowrap">
                   <button
-                    className="inline-flex min-h-11 items-center gap-1.5 border border-outline-variant px-3 py-2 text-xs font-medium text-on-surface-variant transition-colors hover:border-error hover:text-error disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mb-2 inline-flex min-h-11 items-center sm:mb-0 sm:mr-2 border border-outline-variant px-3 py-2 text-xs font-medium text-on-surface transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={!databaseConfigured || pendingId === product.id}
+                    onClick={() => onEdit(product)}
+                    type="button"
+                  >
+                    แก้ไข
+                  </button>
+                  <button
+                    className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap border border-outline-variant px-3 py-2 text-xs font-medium text-on-surface-variant transition-colors hover:border-error hover:text-error disabled:cursor-not-allowed disabled:opacity-50"
                     disabled={!databaseConfigured || pendingId === product.id}
                     onClick={() => deleteProduct(product)}
                     title={!databaseConfigured ? "ต้องตั้งค่า DATABASE_URL ก่อนจึงจะลบได้" : undefined}
@@ -1123,135 +690,245 @@ function AdminSales({
   );
 }
 
-function AdminSettings() {
-  return (
-    <section className="space-y-4" id="settings">
-      <h2 className="font-headline-lg text-headline-lg">ข้อมูลประจำร้าน</h2>
-      <p>ข้อมูลที่แสดงบนเว็บไซต์ (อ่านอย่างเดียว)</p>
-      <p>KORN &amp; COINS · กร เหรียญทองคำ</p>
-      <p>{shopContact.phone} · {shopContact.email}</p>
-      <p>{shopContact.addressPlace} {shopContact.addressFloor}</p>
-    </section>
-  );
-}
+const RESET_LINK_TTL_OPTIONS = [
+  { minutes: 30, label: "30 นาที" },
+  { minutes: 60, label: "1 ชั่วโมง" },
+  { minutes: 24 * 60, label: "24 ชั่วโมง" },
+] as const;
 
-function FormSection({ icon, title, aside, children }: { icon: IconName; title: string; aside?: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-4">
-      <div className="flex items-end justify-between border-b border-outline-variant pb-2.5">
-        <h3 className="flex items-center gap-2.5 font-headline-md text-headline-md text-on-surface">
-          <Icon name={icon} size={18} className="text-primary" />
-          {title}
-        </h3>
-        {aside ? <span className="text-xs text-ink-faint">{aside}</span> : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function SelectField({
-  id,
-  label,
-  placeholder,
-  options,
-  required = false,
-  value,
-  onChange,
+function AdminSettings({
+  databaseConfigured,
+  pinSource,
+  pinUpdatedAt,
 }: {
-  id: string;
-  label: string;
-  placeholder: string;
-  options: string[];
-  required?: boolean;
-  value?: string;
-  onChange?: (value: string) => void;
+  databaseConfigured: boolean;
+  pinSource: AdminPinSource;
+  pinUpdatedAt: string | null;
 }) {
-  return (
-    <div className="relative">
-      <label className="block text-xs font-medium text-on-surface-variant" htmlFor={id}>{label}</label>
-      <select
-        required={required}
-        className="mt-1.5 w-full cursor-pointer appearance-none border-b border-outline-variant bg-transparent py-2 pr-7 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-0"
-        id={id}
-        name={id}
-        onChange={onChange ? (event) => onChange(event.target.value) : undefined}
-        value={value ?? ""}
-      >
-        <option disabled value="">{placeholder}</option>
-        {options.map((option) => <option key={option} value={option}>{option}</option>)}
-      </select>
-      <Icon name="chevron-down" size={16} className="pointer-events-none absolute bottom-2.5 right-0 text-ink-faint" />
-    </div>
-  );
-}
+  const [ttlMinutes, setTtlMinutes] = useState<number>(60);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generatedLink, setGeneratedLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const [error, setError] = useState("");
 
-function TextField({
-  id,
-  label,
-  placeholder,
-  large = false,
-  defaultValue,
-  value,
-  onChange,
-  required = false,
-}: {
-  id: string;
-  label: string;
-  placeholder: string;
-  large?: boolean;
-  defaultValue?: string;
-  value?: string;
-  onChange?: (value: string) => void;
-  required?: boolean;
-}) {
-  const controlledProps = value !== undefined
-    ? { value, onChange: onChange ? (event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value) : undefined }
-    : { defaultValue };
+  const handleGenerateLink = async () => {
+    if (isGenerating || !databaseConfigured) {
+      return;
+    }
+
+    setError("");
+    setCopyStatus("idle");
+    setIsGenerating(true);
+
+    try {
+      const response = await fetch("/api/admin/pin-reset-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ttlMinutes }),
+      });
+
+      const result: unknown = await response.json().catch(() => null);
+      const record = typeof result === "object" && result !== null ? (result as Record<string, unknown>) : null;
+
+      if (!response.ok) {
+        const message =
+          record && typeof record.message === "string"
+            ? record.message
+            : "ไม่สามารถสร้างลิงก์รีเซ็ต PIN ได้ กรุณาลองใหม่";
+        setError(message);
+        return;
+      }
+
+      const path = record && typeof record.path === "string" ? record.path : "";
+      const canonicalOrigin = record && typeof record.origin === "string" ? record.origin : "";
+      const expiresAt = record && typeof record.expiresAt === "string" ? record.expiresAt : "";
+
+      if (!path) {
+        setError("ไม่ได้รับลิงก์จากระบบ กรุณาลองใหม่");
+        return;
+      }
+
+      const baseOrigin = canonicalOrigin || window.location.origin;
+      setGeneratedLink({ url: `${baseOrigin}${path}`, expiresAt });
+    } catch {
+      setError("เชื่อมต่อระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    if (!generatedLink) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(generatedLink.url);
+      setCopyStatus("copied");
+    } catch {
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = generatedLink.url;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+        setCopyStatus("copied");
+      } catch {
+        setCopyStatus("failed");
+      }
+    }
+  };
 
   return (
-    <div>
-      <label className="block text-xs font-medium text-on-surface-variant" htmlFor={id}>{label}</label>
-      <input
-        required={required}
-        {...controlledProps}
-        className={`mt-1.5 w-full border-b border-outline-variant bg-transparent py-2 text-on-surface placeholder:text-ink-faint focus:border-primary focus:ring-0 ${
-          large ? "font-headline-lg text-[24px] placeholder:font-body-md placeholder:text-base" : "font-body-md text-body-md"
-        }`}
-        id={id}
-        name={id}
-        placeholder={placeholder}
-        type="text"
-      />
-    </div>
-  );
-}
-
-function ListingType({
-  value,
-  title,
-  icon,
-  description,
-  checked,
-  onChange,
-}: {
-  value: string;
-  title: string;
-  icon: IconName;
-  description: string;
-  checked: boolean;
-  onChange: () => void;
-}) {
-  return (
-    <label className="cursor-pointer">
-      <input checked={checked} className="peer sr-only" name="listing_type" onChange={onChange} type="radio" value={value} />
-      <div className="flex h-full flex-col gap-2.5 border border-outline-variant bg-surface p-5 transition-colors peer-checked:border-primary peer-checked:bg-surface-container-lowest">
-        <div className="flex items-center justify-between">
-          <span className="font-body-md text-sm font-semibold text-on-surface">{title}</span>
-          <Icon name={icon} size={17} className="text-primary-fixed-dim" />
+    <section className="space-y-6" id="settings">
+      <div className="border border-outline-variant bg-surface-container-lowest p-6 md:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-outline-variant pb-5">
+          <div>
+            <p className="flex items-center gap-2 text-xs font-medium text-primary">
+              <Icon name="key" size={14} />
+              ความปลอดภัยและความเป็นส่วนตัว
+            </p>
+            <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">
+              ลิงก์รีเซ็ต PIN สำหรับเจ้าของร้าน
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-on-surface-variant">
+              สร้างลิงก์แบบใช้ครั้งเดียวเพื่อส่งให้เจ้าของร้านกรอกรหัส PIN ใหม่ด้วยตนเอง โดยไม่มีใครทราบรหัสของเจ้าของร้าน
+            </p>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium ${
+              pinSource === "database"
+                ? "border-tertiary/40 bg-tertiary-container text-tertiary"
+                : "border-primary/40 bg-surface-container-low text-primary"
+            }`}
+          >
+            <Icon name={pinSource === "database" ? "shield-check" : "shield"} size={14} />
+            {pinSource === "database" ? "เจ้าของร้านตั้ง PIN ส่วนตัวแล้ว" : "กำลังใช้ PIN เริ่มต้นจากระบบ"}
+          </span>
         </div>
-        <p className="text-xs leading-relaxed text-on-surface-variant">{description}</p>
+
+        <div className="mt-6 space-y-5">
+          <div className="border-l-2 border-primary/70 bg-surface-container-low px-4 py-3 text-sm leading-relaxed text-on-surface-variant">
+            {pinSource === "database" ? (
+              <p>
+                รหัส PIN ปัจจุบันถูกจัดเก็บแบบเข้ารหัสทางเดียวในฐานข้อมูล ไม่มีใครเปิดดูย้อนหลังได้
+                {pinUpdatedAt ? ` (อัปเดตล่าสุด ${formatThaiTimestamp(pinUpdatedAt)} น.)` : ""}
+              </p>
+            ) : (
+              <p>
+                ขณะนี้ยังใช้รหัส PIN เริ่มต้นจาก <code>ADMIN_PIN</code> เมื่อเจ้าของร้านตั้ง PIN ส่วนตัวผ่านลิงก์ด้านล่างแล้ว รหัสเริ่มต้นจะถูกยกเลิกอัตโนมัติ
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+            <div className="sm:w-56">
+              <label className="mb-2 block text-xs font-medium text-on-surface-variant" htmlFor="reset-link-ttl">
+                อายุการใช้งานของลิงก์
+              </label>
+              <div className="relative">
+                <select
+                  className="pin-box-input min-h-11 w-full cursor-pointer appearance-none pr-9 text-sm text-on-surface"
+                  disabled={!databaseConfigured || isGenerating}
+                  id="reset-link-ttl"
+                  onChange={(event) => setTtlMinutes(Number(event.target.value))}
+                  value={ttlMinutes}
+                >
+                  {RESET_LINK_TTL_OPTIONS.map((option) => (
+                    <option key={option.minutes} className="bg-surface text-on-surface" value={option.minutes}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <Icon
+                  name="chevron-down"
+                  size={16}
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint"
+                />
+              </div>
+            </div>
+
+            <button
+              className="btn-primary min-h-11 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={!databaseConfigured || isGenerating}
+              onClick={handleGenerateLink}
+              type="button"
+            >
+              <Icon name="link" size={16} />
+              {isGenerating ? "กำลังสร้างลิงก์..." : "สร้างลิงก์ตั้งรหัส PIN ใหม่"}
+            </button>
+          </div>
+
+          {!databaseConfigured ? (
+            <p className="border-l-2 border-error bg-error-container px-4 py-3 text-sm text-on-error-container" role="alert">
+              ต้องเชื่อมต่อฐานข้อมูล PostgreSQL ก่อนจึงจะสร้างลิงก์รีเซ็ต PIN ได้
+            </p>
+          ) : null}
+
+          {error ? (
+            <p className="border-l-2 border-error bg-error-container px-4 py-3 text-sm text-on-error-container" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          {generatedLink ? (
+            <div className="space-y-4 border border-primary/40 bg-surface-container-low p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-primary">ลิงก์รีเซ็ต PIN พร้อมส่งให้เจ้าของร้าน</p>
+                {generatedLink.expiresAt ? (
+                  <p className="text-xs text-on-surface-variant">
+                    หมดอายุ {formatThaiTimestamp(generatedLink.expiresAt)} น.
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="flex flex-col gap-2.5 sm:flex-row">
+                <input
+                  aria-label="ลิงก์รีเซ็ต PIN สำหรับเจ้าของร้าน"
+                  className="pin-box-input min-h-11 flex-1 font-mono text-xs text-on-surface select-all"
+                  onFocus={(event) => event.currentTarget.select()}
+                  readOnly
+                  type="text"
+                  value={generatedLink.url}
+                />
+                <button
+                  className="btn-ghost min-h-11 shrink-0 whitespace-nowrap px-5 py-2.5"
+                  onClick={handleCopyLink}
+                  type="button"
+                >
+                  <Icon name={copyStatus === "copied" ? "check" : "copy"} size={16} />
+                  {copyStatus === "copied" ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
+                </button>
+              </div>
+
+              {copyStatus === "failed" ? (
+                <p className="text-xs text-error" role="status">
+                  เบราว์เซอร์ไม่อนุญาตคัดลอกอัตโนมัติ กรุณาแตะที่ช่องลิงก์เพื่อคัดลอกด้วยตนเอง
+                </p>
+              ) : null}
+
+              <ul className="space-y-1.5 text-xs leading-relaxed text-on-surface-variant">
+                <li>• ส่งลิงก์นี้ให้เจ้าของร้านผ่านช่องทางส่วนตัว (เช่น LINE) เพื่อให้เจ้าของร้านตั้งรหัส PIN เอง</li>
+                <li>• ลิงก์นี้ใช้ได้เพียงครั้งเดียว และการสร้างลิงก์ใหม่จะยกเลิกลิงก์เก่าที่ยังไม่ถูกใช้ทันที</li>
+                <li>• เมื่อเจ้าของร้านบันทึกรหัส PIN ใหม่แล้ว ระบบจะออกจากระบบทุกอุปกรณ์ที่ล็อกอินค้างไว้โดยอัตโนมัติ</li>
+              </ul>
+            </div>
+          ) : null}
+        </div>
       </div>
-    </label>
+
+      <div className="border border-outline-variant bg-surface-container-lowest p-6 md:p-8">
+        <h2 className="font-headline-lg text-headline-lg text-on-surface">ข้อมูลประจำร้าน</h2>
+        <p className="mt-1 text-sm text-on-surface-variant">ข้อมูลที่แสดงบนเว็บไซต์ (อ่านอย่างเดียว)</p>
+        <div className="mt-4 space-y-1.5 text-sm text-on-surface">
+          <p className="font-medium">KORN &amp; COINS · กร เหรียญทองคำ</p>
+          <p className="text-on-surface-variant">{shopContact.phone} · {shopContact.email}</p>
+          <p className="text-on-surface-variant">{shopContact.addressPlace} {shopContact.addressFloor}</p>
+        </div>
+      </div>
+    </section>
   );
 }

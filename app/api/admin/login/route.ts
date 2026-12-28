@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import {
   ADMIN_SESSION_COOKIE,
   createAdminSession,
+  getAdminAuthStatus,
   getAdminCookieOptions,
-  isAdminAuthConfigured,
-  isAdminPinValid,
+  verifyAdminPin,
 } from "../../../../lib/admin-auth";
 import { checkRateLimit, clearRateLimit, readClientKey } from "../../../../lib/rate-limit";
 
@@ -22,7 +22,11 @@ function readPin(body: unknown) {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminAuthConfigured()) {
+  const authStatus = await getAdminAuthStatus();
+  if (authStatus.storageUnavailable) {
+    return NextResponse.json({ message: "ระบบยืนยันตัวตนไม่พร้อมใช้งาน กรุณาลองใหม่" }, { status: 503 });
+  }
+  if (!authStatus.configured) {
     return NextResponse.json({ message: "ระบบผู้ดูแลยังไม่ได้ตั้งค่า PIN" }, { status: 503 });
   }
 
@@ -48,7 +52,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
   }
 
-  if (!isAdminPinValid(pin)) {
+  const verdict = await verifyAdminPin(pin);
+  if (verdict === "unconfigured") {
+    return NextResponse.json({ message: "ระบบผู้ดูแลยังไม่ได้ตั้งค่า PIN" }, { status: 503 });
+  }
+  if (verdict === "unavailable") {
+    return NextResponse.json({ message: "ระบบยืนยันตัวตนไม่พร้อมใช้งาน กรุณาลองใหม่" }, { status: 503 });
+  }
+  if (verdict !== "valid") {
     return NextResponse.json({ message: "PIN ไม่ถูกต้อง" }, { status: 401 });
   }
 

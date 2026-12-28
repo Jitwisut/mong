@@ -80,16 +80,6 @@ button {
   }
 }
 
-.admin-price-input {
-  -moz-appearance: textfield;
-}
-
-.admin-price-input::-webkit-outer-spin-button,
-.admin-price-input::-webkit-inner-spin-button {
-  margin: 0;
-  -webkit-appearance: none;
-}
-
 input:focus,
 select:focus,
 textarea:focus {
@@ -120,6 +110,22 @@ textarea:focus {
 .input-minimal:focus {
   box-shadow: none;
   border-bottom-color: theme("colors.primary");
+}
+
+input.pin-box-input,
+select.pin-box-input {
+  border: 1px solid theme("colors.outline");
+  background-color: theme("colors.surface");
+  padding: 0.75rem 1rem;
+}
+
+select.pin-box-input {
+  padding-right: 2.25rem;
+}
+
+input.pin-box-input:focus,
+select.pin-box-input:focus {
+  border-color: theme("colors.primary") !important;
 }
 
 .tabular-nums {
