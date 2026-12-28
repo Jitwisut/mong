@@ -102,7 +102,7 @@ export default async function HomePage() {
                     fill
                     className="object-cover object-center"
                     sizes="(min-width: 1024px) 58vw, 100vw"
-                    src="/images/shop-owner.jpg"
+                    src="/images/shop-owner-front.jpg"
                     alt="คุณกร เจ้าของร้าน KORN & COINS กับถาดเหรียญทองคำและพระเครื่องสะสมที่หน้าร้าน"
                   />
                 </div>
