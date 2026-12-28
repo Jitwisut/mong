@@ -9,15 +9,20 @@ import {
   ChevronRight,
   CheckCircle2,
   CirclePlus,
+  Copy,
   ExternalLink,
+  Eye,
+  EyeOff,
   Gavel,
   Heart,
   History,
   ImagePlus,
   Images,
   Info,
+  KeyRound,
   Landmark,
   LayoutDashboard,
+  Link2,
   Mail,
   MapPin,
   Menu,
@@ -74,7 +79,12 @@ export type IconName =
   | "instagram"
   | "tiktok"
   | "line"
-  | "shield-check";
+  | "shield-check"
+  | "copy"
+  | "eye"
+  | "eye-off"
+  | "key"
+  | "link";
 
 const iconMap: Record<IconName, LucideIcon | BrandIcon> = {
   search: Search,
@@ -114,6 +124,11 @@ const iconMap: Record<IconName, LucideIcon | BrandIcon> = {
   tiktok: TikTokIcon,
   line: LineIcon,
   "shield-check": ShieldCheck,
+  copy: Copy,
+  eye: Eye,
+  "eye-off": EyeOff,
+  key: KeyRound,
+  link: Link2,
 };
 
 interface BrandIconProps {

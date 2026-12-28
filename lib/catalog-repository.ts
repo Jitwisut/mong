@@ -26,24 +26,7 @@ interface ProductRow {
   material: string;
   condition: string;
   provenance: string;
-}
-
-export interface CreateCatalogProductInput {
-  id: string;
-  slug: string;
-  category: ProductCategory;
-  name: string;
-  eyebrow: string;
-  shortDescription: string;
-  description: string;
-  price: string;
-  status: string;
-  image: string;
-  gallery: ProductImage[];
-  year: string;
-  material: string;
-  condition: string;
-  provenance: string;
+  details: unknown;
 }
 
 export function decodeAndNormalizeSlug(rawSlug: string): string {
@@ -83,6 +66,11 @@ function readGallery(value: unknown, image: string, name: string) {
     : [{ id: 0, src: image, alt: name }];
 }
 
+function readDetails(value: unknown): Record<string, string> {
+  if (typeof value !== "object" || value === null) return {};
+  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+}
+
 function rowToProduct(row: ProductRow): CatalogProduct {
   return {
     id: row.id,
@@ -100,12 +88,15 @@ function rowToProduct(row: ProductRow): CatalogProduct {
     material: row.material,
     condition: row.condition,
     provenance: row.provenance,
+    details: readDetails(row.details),
   };
 }
 
+// อ่าน details ผ่าน to_jsonb เพื่อให้หน้าร้านยังเปิดได้แม้ฐานข้อมูลยังไม่ได้รัน migration 008
 const productColumns = `
   id, slug, category, name, eyebrow, short_description, description,
-  price, status, image, gallery, year, material, condition, provenance
+  price, status, image, gallery, year, material, condition, provenance,
+  to_jsonb(products)->'details' AS details
 `;
 
 function database() {
@@ -128,6 +119,11 @@ export const getCatalogProductBySlug = cache(async (rawSlug: string) => {
   );
   return result.rows[0] ? rowToProduct(result.rows[0]) : undefined;
 });
+
+export async function getCatalogProductById(id: string) {
+  const result = await database().query<ProductRow>(`SELECT ${productColumns} FROM products WHERE id = $1`, [id]);
+  return result.rows[0] ? rowToProduct(result.rows[0]) : undefined;
+}
 
 export async function getCatalogPage(category: ProductCategory | null, page: number, limit: number, query = "") {
   const categories = Object.entries(categoryLabels).filter(([, label]) => label.includes(query)).map(([key]) => key);
@@ -153,72 +149,74 @@ export async function getRelatedCatalogProducts(product: CatalogProduct, limit =
   return result.rows.map(rowToProduct);
 }
 
-export async function createCatalogProduct(input: CreateCatalogProductInput): Promise<CatalogProduct> {
-  if (!postgresPool) {
-    throw new Error("DATABASE_NOT_CONFIGURED");
+const imageIdsOf = (product: CatalogProduct) => extractProductImageIds([
+  product.image, ...product.gallery.flatMap(item => [item.src, item.poster ?? ""]),
+]);
+
+const productValues = (product: CatalogProduct) => [
+  product.id, product.slug, product.category, product.name, product.eyebrow, product.shortDescription,
+  product.description, product.price, product.status, product.image, JSON.stringify(product.gallery),
+  product.year, product.material, product.condition, product.provenance, JSON.stringify(product.details ?? {}),
+];
+
+async function removeUnusedImages(imageIds: string[]) {
+  if (imageIds.length === 0) return;
+  try {
+    await deleteUnusedProductImages(imageIds);
+  } catch (error) {
+    console.error("Orphan product image cleanup failed.", error);
   }
+}
 
-  const imageIds = extractProductImageIds([
-    input.image, ...input.gallery.flatMap(item => [item.src, item.poster ?? ""]),
-  ]);
-  const result = await postgresPool.query<ProductRow>(
-    `INSERT INTO products (
-      id, slug, category, name, eyebrow, short_description, description,
-      price, status, image, gallery, year, material, condition, provenance
-    ) SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15
-    WHERE (SELECT count(*) FROM product_images WHERE id = ANY($16::text[])) = cardinality($16::text[])
+export async function createCatalogProduct(input: CatalogProduct): Promise<CatalogProduct> {
+  // ชื่อซ้ำกันเป็นเรื่องปกติ เช่น ทองคำแท่ง 1 บาท จึงต่อท้ายลิงก์ด้วยเลขให้เอง
+  for (let attempt = 1; ; attempt += 1) {
+    const suffix = attempt === 1 ? "" : attempt <= 20 ? `-${attempt}` : `-${input.id.slice(0, 8)}`;
+    const product = { ...input, slug: input.slug + suffix };
+    try {
+      const result = await database().query<ProductRow>(
+        `INSERT INTO products (
+          id, slug, category, name, eyebrow, short_description, description,
+          price, status, image, gallery, year, material, condition, provenance, details
+        ) SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, $16::jsonb
+        WHERE (SELECT count(*) FROM product_images WHERE id = ANY($17::text[])) = cardinality($17::text[])
+        RETURNING ${productColumns}`,
+        [...productValues(product), imageIdsOf(product)],
+      );
+      if (!result.rows[0]) throw new Error("MISSING_IMAGE");
+      return rowToProduct(result.rows[0]);
+    } catch (error) {
+      const duplicateSlug = typeof error === "object" && error !== null && "constraint" in error
+        && error.constraint === "products_slug_key";
+      if (!duplicateSlug || attempt > 20) throw error;
+    }
+  }
+}
+
+export async function updateCatalogProduct(product: CatalogProduct, previous: CatalogProduct): Promise<CatalogProduct> {
+  const before = imageIdsOf(previous);
+  const after = imageIdsOf(product);
+  const result = await database().query<ProductRow>(
+    `UPDATE products SET
+      slug = $2, category = $3, name = $4, eyebrow = $5, short_description = $6, description = $7,
+      price = $8, status = $9, image = $10, gallery = $11::jsonb, year = $12, material = $13,
+      condition = $14, provenance = $15, details = $16::jsonb, updated_at = NOW()
+    WHERE id = $1
+      AND (SELECT count(*) FROM product_images WHERE id = ANY($17::text[])) = cardinality($17::text[])
     RETURNING ${productColumns}`,
-    [
-      input.id,
-      input.slug,
-      input.category,
-      input.name,
-      input.eyebrow,
-      input.shortDescription,
-      input.description,
-      input.price,
-      input.status,
-      input.image,
-      JSON.stringify(input.gallery),
-      input.year,
-      input.material,
-      input.condition,
-      input.provenance,
-      imageIds,
-    ],
+    [...productValues(product), after.filter(id => !before.includes(id))],
   );
-
   if (!result.rows[0]) throw new Error("MISSING_IMAGE");
+  await removeUnusedImages(before.filter(id => !after.includes(id)));
   return rowToProduct(result.rows[0]);
 }
 
 export async function deleteCatalogProduct(id: string): Promise<CatalogProduct | null> {
-  if (!postgresPool) {
-    throw new Error("DATABASE_NOT_CONFIGURED");
-  }
-
-  const result = await postgresPool.query<ProductRow>(
+  const result = await database().query<ProductRow>(
     `DELETE FROM products WHERE id = $1 RETURNING ${productColumns}`,
     [id],
   );
-
   const deleted = result.rows[0] ? rowToProduct(result.rows[0]) : null;
-
-  if (deleted) {
-    const mediaUrls = [
-      deleted.image,
-      ...deleted.gallery.flatMap((entry) => [entry.src, entry.poster ?? ""]),
-    ];
-    const imageIds = extractProductImageIds(mediaUrls);
-
-    if (imageIds.length > 0) {
-      try {
-        await deleteUnusedProductImages(imageIds);
-      } catch (error) {
-        console.error("Orphan product image cleanup failed.", error);
-      }
-    }
-  }
-
+  if (deleted) await removeUnusedImages(imageIdsOf(deleted));
   return deleted;
 }

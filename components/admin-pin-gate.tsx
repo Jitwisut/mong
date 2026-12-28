@@ -8,9 +8,17 @@ import { Icon } from "./icons";
 
 interface AdminPinGateProps {
   configured: boolean;
+  databaseConfigured?: boolean;
+  sessionSecretConfigured?: boolean;
+  storageUnavailable?: boolean;
 }
 
-export function AdminPinGate({ configured }: AdminPinGateProps) {
+export function AdminPinGate({
+  configured,
+  databaseConfigured = false,
+  sessionSecretConfigured = true,
+  storageUnavailable = false,
+}: AdminPinGateProps) {
   const router = useRouter();
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
@@ -74,7 +82,7 @@ export function AdminPinGate({ configured }: AdminPinGateProps) {
                 <input
                   autoComplete="one-time-code"
                   autoFocus
-                  className="w-full border border-outline bg-surface px-4 py-3 text-center text-xl tracking-[0.4em] text-on-surface outline-none transition-colors focus:border-primary"
+                  className="pin-box-input w-full text-center text-xl tracking-[0.4em] text-on-surface transition-colors"
                   id="admin-pin"
                   inputMode="numeric"
                   maxLength={32}
@@ -99,7 +107,22 @@ export function AdminPinGate({ configured }: AdminPinGateProps) {
                 {busy ? "กำลังตรวจสอบ..." : "เข้าสู่พื้นที่จัดการร้าน"}
                 <Icon name="arrow-right" size={16} />
               </button>
+              <p className="text-center text-xs leading-relaxed text-ink-faint">
+                ลืมรหัส PIN หรือต้องการตั้งใหม่? ติดต่อทีมดูแลเว็บไซต์เพื่อขอรับลิงก์รีเซ็ต PIN แบบใช้ครั้งเดียว
+              </p>
             </form>
+          ) : storageUnavailable ? (
+            <p className="border-l-2 border-error bg-error-container px-4 py-3 text-center text-sm leading-6 text-on-error-container" role="alert">
+              ไม่สามารถเชื่อมต่อฐานข้อมูลยืนยันตัวตนได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง
+            </p>
+          ) : !sessionSecretConfigured ? (
+            <p className="border-l-2 border-primary bg-surface-container-low px-4 py-3 text-center text-sm leading-6 text-on-surface" role="alert">
+              ระบบผู้ดูแลยังไม่ได้ตั้งค่ารหัสลับเซสชัน กรุณาตั้งค่า <code>ADMIN_SESSION_SECRET</code> ก่อนใช้งาน
+            </p>
+          ) : databaseConfigured ? (
+            <p className="border-l-2 border-primary bg-surface-container-low px-4 py-3 text-center text-sm leading-6 text-on-surface" role="alert">
+              ยังไม่ได้ตั้งรหัส PIN ผู้ดูแล เจ้าของร้านสามารถตั้ง PIN ส่วนตัวผ่านลิงก์รีเซ็ตจากคำสั่ง <code>npm run admin:reset-link</code> หรือตั้งค่า <code>ADMIN_PIN</code>
+            </p>
           ) : (
             <p className="border-l-2 border-primary bg-surface-container-low px-4 py-3 text-center text-sm leading-6 text-on-surface" role="alert">
               ระบบผู้ดูแลยังไม่ได้ตั้งค่า PIN กรุณาตั้งค่า <code>ADMIN_PIN</code> และ <code>ADMIN_SESSION_SECRET</code> ก่อนใช้งาน

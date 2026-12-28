@@ -18,6 +18,8 @@ export interface CatalogProduct {
   material: string;
   condition: string;
   provenance: string;
+  /** ประเภทในฟอร์มและข้อมูลเฉพาะประเภท เช่น น้ำหนักทอง */
+  details?: Record<string, string>;
 }
 
 export const categoryLabels: Record<ProductCategory, string> = {

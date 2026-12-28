@@ -2,6 +2,7 @@ import { absolute, pageMeta, store, StructuredData } from "../lib/seo";
 import Image from "next/image";
 import Link from "next/link";
 import { categoryLabels, type ProductCategory } from "../components/catalog-data";
+import { productSpecs } from "../components/product-fields";
 import { ProductGrid } from "../components/product-grid";
 import { PublicNav } from "../components/public-nav";
 import { categories, shopContact, shopGallery } from "../components/site-data";
@@ -42,6 +43,8 @@ const housePrinciples = [
 export default async function HomePage() {
   const { products, countsByCategory: categoryCounts, total } = await getCatalogPage(null, 1, 7);
   const [spotlightProduct, ...gridFeaturedProducts] = products;
+  const spotlightSpecs = spotlightProduct ? productSpecs(spotlightProduct) : [];
+  const spotlightSpec = spotlightSpecs.find(spec => spec.key === "material") ?? spotlightSpecs[0];
 
   // จัดลำดับหมวดเด่น 2 หมวดใหญ่ด้านบน และอีก 3 หมวดรองด้านล่างให้มีจังหวะแบบหน้าหนังสือ
   const leadCategories = categories.slice(1, 3); // เหรียญ,ธนบัตร & พระเครื่อง
@@ -250,10 +253,12 @@ export default async function HomePage() {
                   </Link>
                   <p className="mt-3 font-body-md text-on-surface-variant">{spotlightProduct.shortDescription}</p>
                   <dl className="mt-6 grid grid-cols-2 gap-4 border-y border-outline-variant py-4 text-sm">
-                    <div>
-                      <dt className="text-xs text-ink-faint">วัสดุ</dt>
-                      <dd className="mt-0.5 font-medium text-on-surface">{spotlightProduct.material}</dd>
-                    </div>
+                    {spotlightSpec ? (
+                      <div>
+                        <dt className="text-xs text-ink-faint">{spotlightSpec.label}</dt>
+                        <dd className="mt-0.5 font-medium text-on-surface">{spotlightSpec.value}</dd>
+                      </div>
+                    ) : null}
                     <div>
                       <dt className="text-xs text-ink-faint">ราคาอ้างอิง</dt>
                       <dd className="mt-0.5 font-semibold text-primary tabular-nums">{spotlightProduct.price}</dd>
