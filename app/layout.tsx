@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/cormorant-garamond";
 import "@fontsource-variable/cormorant-garamond/wght-italic.css";
 import "@fontsource-variable/noto-serif-thai";
@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   description: "ร้าน KORN & COINS (กร เหรียญทองคำ) พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 รับซื้อ ขาย ประเมิน และตรวจสอบทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหรู",
   verification: { google: "obpkL2dt9IcP0O72PoLV5XC4lnLBHmOUnvSgrcY0F2w" },
 };
+
+export const viewport: Viewport = { themeColor: "#14110F", colorScheme: "dark" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

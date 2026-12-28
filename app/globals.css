@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   --font-cormorant: "Cormorant Garamond Variable";
   --font-noto-serif-thai: "Noto Serif Thai Variable";
   --font-ibm-thai: "IBM Plex Sans Thai";
@@ -18,8 +18,8 @@ html {
 }
 
 body {
-  background-color: #f6f2ea;
-  color: #1c1917;
+  background-color: theme("colors.background");
+  color: theme("colors.on-surface");
   font-family: var(--font-ibm-thai), sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -37,8 +37,8 @@ button {
 }
 
 ::selection {
-  background: #7d1f27;
-  color: #fbf9f4;
+  background: theme("colors.brand");
+  color: theme("colors.on-brand");
 }
 
 ::-webkit-scrollbar {
@@ -47,15 +47,15 @@ button {
 }
 
 ::-webkit-scrollbar-track {
-  background: #efeae0;
+  background: theme("colors.surface-container-low");
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c4b8a6;
+  background: theme("colors.secondary-fixed-dim");
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9c8f7b;
+  background: theme("colors.outline");
 }
 
 /*
@@ -95,11 +95,11 @@ select:focus,
 textarea:focus {
   outline: none;
   box-shadow: none !important;
-  border-bottom-color: #7d1f27 !important;
+  border-bottom-color: theme("colors.primary") !important;
 }
 
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 bg-primary text-on-primary font-body-md text-sm font-medium py-3.5 px-7 hover:bg-primary-container transition-colors duration-200;
+  @apply inline-flex items-center justify-center gap-2 bg-brand text-on-brand font-body-md text-sm font-medium py-3.5 px-7 hover:bg-brand-hover transition-colors duration-200;
 }
 
 .btn-ghost {
@@ -108,7 +108,7 @@ textarea:focus {
 
 .input-minimal {
   border: none;
-  border-bottom: 1px solid #d9d0c1;
+  border-bottom: 1px solid theme("colors.outline");
   border-radius: 0;
   background: transparent;
   padding-left: 0;
@@ -119,7 +119,7 @@ textarea:focus {
 
 .input-minimal:focus {
   box-shadow: none;
-  border-bottom-color: #7d1f27;
+  border-bottom-color: theme("colors.primary");
 }
 
 .tabular-nums {

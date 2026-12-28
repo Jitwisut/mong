@@ -117,12 +117,12 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
                 type="button"
                 aria-label={`เล่นวิดีโอ ${title}`}
                 onClick={startVideo}
-                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-dim/30 text-on-primary transition-colors hover:bg-surface-dim/20"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-dim/30 text-on-surface transition-colors hover:bg-surface-dim/20"
               >
-                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-dim/85 text-on-primary">
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-dim/85 text-on-surface">
                   <Icon name="play-circle" size={38} />
                 </span>
-                <span className="bg-surface-dim/80 px-3 py-1 text-xs font-medium text-on-primary">เล่นวิดีโอ</span>
+                <span className="bg-surface-dim/80 px-3 py-1 text-xs font-medium text-on-surface">เล่นวิดีโอ</span>
               </button>
             )}
           </>
@@ -173,7 +173,7 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
                 alt={image.alt}
               />
               {isVideo(image) ? (
-                <span className="absolute inset-0 flex items-center justify-center bg-surface-dim/35 text-on-primary">
+                <span className="absolute inset-0 flex items-center justify-center bg-surface-dim/35 text-on-surface">
                   <Icon name="play-circle" size={24} />
                 </span>
               ) : null}

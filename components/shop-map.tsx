@@ -42,7 +42,7 @@ export function ShopMap() {
       )}
 
       <a
-        className="absolute inset-x-3 bottom-3 inline-flex min-h-11 items-center justify-center gap-2 bg-primary px-4 text-xs font-medium text-on-primary transition-colors hover:bg-primary-container sm:inset-x-auto sm:left-3"
+        className="absolute inset-x-3 bottom-3 inline-flex min-h-11 items-center justify-center gap-2 bg-brand px-4 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover sm:inset-x-auto sm:left-3"
         href={shopContact.mapDirectionsUrl}
         rel="noreferrer"
         target="_blank"
