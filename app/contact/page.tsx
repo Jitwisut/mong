@@ -1,4 +1,4 @@
-import { pageMeta, store, StructuredData } from "../../lib/seo";
+import { breadcrumbs, pageMeta, store, StructuredData } from "../../lib/seo";
 import Image from "next/image";
 import Link from "next/link";
 import { ContactForm } from "../../components/contact-form";
@@ -6,16 +6,41 @@ import { Icon, type IconName } from "../../components/icons";
 import { PublicNav } from "../../components/public-nav";
 import { ShopMap } from "../../components/shop-map";
 import { SiteFooter } from "../../components/site-footer";
-import { shopContact, socialLinks } from "../../components/site-data";
+import { shopContact, shopFullAddress, socialLinks } from "../../components/site-data";
 
 export const dynamic = "force-dynamic";
 export const metadata = pageMeta("/contact", "ติดต่อ KORN & COINS | กร เหรียญทองคำ",
-  `นัดประเมินหรือชมสินค้าที่${shopContact.addressPlace} ${shopContact.addressFloor} โทร ${shopContact.phone}`);
+  `นัดประเมินหรือชมสินค้าที่${shopContact.addressPlace} ${shopContact.addressFloor} ${shopContact.hoursLabel} โทร ${shopContact.phone}`);
+
+const faqs = [
+  {
+    question: "ร้านกร เหรียญทองคำอยู่ที่ไหน?",
+    answer: `ร้าน KORN & COINS (กร เหรียญทองคำ) อยู่ที่${shopFullAddress}`,
+  },
+  {
+    question: "ร้านเปิดวันไหน กี่โมง?",
+    answer: `${shopContact.hoursLabel} แนะนำให้โทร ${shopContact.phone} นัดล่วงหน้าก่อนเดินทาง`,
+  },
+  {
+    question: "ร้านรับประเมินอะไรบ้าง?",
+    answer: "คุณกรและทีมงานรับตรวจสอบทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกา โดยตรวจของจริงก่อนตกลงราคา",
+  },
+  {
+    question: "ต้องเตรียมอะไรเมื่อนัดประเมิน?",
+    answer: "เลือกหัวข้อขอประเมินราคาในแบบฟอร์ม ระบุประเภท รุ่น และสภาพสินค้า หากมีกล่องหรือใบรับประกัน ให้แจ้งทีมงานเพื่อนัดตรวจพร้อมตัวสินค้า",
+  },
+];
 
 export default function ContactPage() {
   return (
     <div className="min-h-screen flex flex-col bg-background font-body-md text-on-background">
-      <StructuredData nodes={[store]} />
+      <StructuredData nodes={[
+        store,
+        breadcrumbs(["หน้าแรก", "/"], ["หน้าร้านและติดต่อ", "/contact"]),
+        { "@type": "FAQPage", mainEntity: faqs.map(({ question, answer }) => ({
+          "@type": "Question", name: question, acceptedAnswer: { "@type": "Answer", text: answer },
+        })) },
+      ]} />
       <PublicNav active="services" variant="contact" mobileMenu />
 
       <main className="flex-grow w-full">
@@ -30,7 +55,7 @@ export default function ContactPage() {
               หน้าร้านและการติดต่อ
             </h1>
             <p className="mt-3 max-w-2xl font-body-lg text-body-lg text-on-surface-variant">
-              สอบถามราคา ขอประเมิน ฝากขาย หรือนัดหมายเข้าชมองค์จริงที่พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 คุยตรงกับคุณกรและทีมงานได้ทุกวัน
+              สอบถามราคา ขอประเมิน ฝากขาย หรือนัดหมายเข้าชมองค์จริงที่พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 คุยตรงกับคุณกรและทีมงานได้เลย
             </p>
           </div>
         </section>
@@ -52,8 +77,9 @@ export default function ContactPage() {
                 <div className="mt-5 border-l-2 border-primary pl-4">
                   <p className="text-sm font-semibold text-on-surface">KORN &amp; COINS · กร เหรียญทองคำ</p>
                   <p className="mt-0.5 text-sm text-on-surface-variant">
-                    {shopContact.addressFloor} {shopContact.addressPlace}
+                    {shopFullAddress}
                   </p>
+                  <p className="mt-0.5 text-sm text-on-surface-variant">{shopContact.hoursLabel}</p>
                   <a
                     className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-primary underline underline-offset-4 transition-colors hover:text-primary-container"
                     href={shopContact.mapUrl}
@@ -93,7 +119,7 @@ export default function ContactPage() {
         <section className="border-t border-outline-variant bg-surface-container-low">
           <div className="mx-auto grid max-w-container grid-cols-1 items-center gap-10 px-gutter py-14 lg:grid-cols-12 lg:py-16">
             <div className="order-2 flex flex-col gap-4 lg:order-1 lg:col-span-5">
-              <p className="text-xs font-medium text-primary">ยินดีต้อนรับทุกวัน</p>
+              <p className="text-xs font-medium text-primary">ยินดีต้อนรับวันอังคาร–อาทิตย์</p>
               <h2 className="font-headline-lg text-headline-lg text-on-surface">
                 แวะมาพูดคุยเรื่องของสะสมกับเรา
               </h2>
@@ -121,18 +147,12 @@ export default function ContactPage() {
         <section className="mx-auto max-w-container px-gutter py-12">
           <h2 className="font-headline-lg text-headline-lg">คำถามก่อนเข้าร้าน</h2>
           <dl className="mt-6 space-y-6">
-            <div>
-              <dt className="font-semibold">ร้านกร เหรียญทองคำอยู่ที่ไหน เปิดวันไหนบ้าง?</dt>
-              <dd>ร้านอยู่ที่{shopContact.addressPlace} {shopContact.addressFloor} เปิดทุกวัน โทร <a className="underline" href={shopContact.phoneHref}>{shopContact.phone}</a> เพื่อยืนยันเวลาก่อนเดินทาง</dd>
-            </div>
-            <div>
-              <dt className="font-semibold">ร้านรับประเมินอะไรบ้าง?</dt>
-              <dd>คุณกรและทีมงานรับตรวจสอบทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกา โดยตรวจของจริงก่อนตกลงราคา</dd>
-            </div>
-            <div>
-              <dt className="font-semibold">ต้องเตรียมอะไรเมื่อนัดประเมิน?</dt>
-              <dd>เลือกหัวข้อขอประเมินราคาในแบบฟอร์ม ระบุประเภท รุ่น และสภาพสินค้า หากมีกล่องหรือใบรับประกัน ให้แจ้งทีมงานเพื่อนัดตรวจพร้อมตัวสินค้า</dd>
-            </div>
+            {faqs.map(({ question, answer }) => (
+              <div key={question}>
+                <dt className="font-semibold">{question}</dt>
+                <dd>{answer}</dd>
+              </div>
+            ))}
           </dl>
         </section>
       </main>

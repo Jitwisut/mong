@@ -302,7 +302,7 @@ export function AdminDashboard({ products, databaseConfigured, inquiries, inquir
         <div className="mt-auto border-t border-outline-variant p-5">
           <div className="flex items-center gap-3">
             <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-outline-variant bg-surface-container">
-              <Image fill className="object-cover" sizes="40px" src="/images/shop-owner.jpg" alt="เจ้าของร้าน KORN & COINS" />
+              <Image fill className="object-cover" sizes="40px" src="/images/shop-owner-front.jpg" alt="เจ้าของร้าน KORN & COINS" />
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-on-surface">ทีมงาน กร เหรียญทองคำ</p>

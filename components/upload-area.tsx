@@ -38,7 +38,7 @@ async function resizeImage(file: File): Promise<{ blob: Blob; filename: string }
   const keepAlpha = file.type === "image/png" || file.type === "image/webp";
 
   if (!keepAlpha) {
-    context.fillStyle = "#e7e0d3";
+    context.fillStyle = "#241f1b";
     context.fillRect(0, 0, width, height);
   }
 

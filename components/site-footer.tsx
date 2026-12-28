@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { shopContact, socialLinks } from "./site-data";
+import { shopContact, shopFullAddress, socialLinks } from "./site-data";
 
 type FooterVariant = "home" | "product" | "contact";
 
@@ -45,7 +45,8 @@ export function SiteFooter({ variant: _variant }: SiteFooterProps) {
               รับซื้อ ขาย ประเมิน และตรวจสอบทองคำ เหรียญกษาปณ์ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหรู ตรวจองค์จริงก่อนตกลงราคาทุกครั้ง
             </p>
             <div className="mt-5 space-y-1 text-sm text-on-surface-variant tabular-nums">
-              <p>{shopContact.addressPlace} {shopContact.addressFloor}</p>
+              <p>{shopFullAddress}</p>
+              <p>{shopContact.hoursLabel}</p>
               <p>
                 <a className="font-medium text-on-surface transition-colors hover:text-primary" href={shopContact.phoneHref}>
                   {shopContact.phone}
@@ -111,7 +112,7 @@ export function SiteFooter({ variant: _variant }: SiteFooterProps) {
 
         <div className="mt-12 flex flex-col gap-2 border-t border-outline-variant pt-6 text-xs text-ink-faint sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} KORN &amp; COINS · กร เหรียญทองคำ สงวนลิขสิทธิ์</p>
-          <p>พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 · นัดเข้าชมองค์จริงได้ทุกวัน</p>
+          <p>พันธุ์ทิพย์ งามวงศ์วาน ชั้น 7 · นัดเข้าชมองค์จริงได้วันอังคาร–อาทิตย์</p>
         </div>
       </div>
     </footer>

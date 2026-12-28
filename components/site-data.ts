@@ -33,6 +33,14 @@ export const shopContact = {
   emailHref: "mailto:kornandcoins@gmail.com",
   addressFloor: "ชั้น 7",
   addressPlace: "ห้างสรรพสินค้าพันธุ์ทิพย์ งามวงศ์วาน",
+  addressStreet: "217, 219 ถนนงามวงศ์วาน",
+  addressSubdistrict: "ตำบลบางเขน",
+  addressDistrict: "อำเภอเมืองนนทบุรี",
+  addressProvince: "นนทบุรี",
+  addressPostalCode: "11000",
+  opens: "10:00",
+  closes: "17:00",
+  hoursLabel: "เปิดอังคาร–อาทิตย์ 10:00–17:00 น. (ปิดวันจันทร์)",
   mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`,
   // ใช้ embed แบบไม่ต้องมี API key เพื่อไม่ต้องผูกกับบัญชี Google Cloud
   mapEmbedUrl: `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&hl=th&z=17&output=embed`,
@@ -40,6 +48,16 @@ export const shopContact = {
   // (แผงเส้นทางในกล่อง embed เล็กๆ ใช้งานไม่ได้บนจอมือถือ)
   mapDirectionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`,
 };
+
+export const shopFullAddress = [
+  shopContact.addressFloor,
+  shopContact.addressPlace,
+  shopContact.addressStreet,
+  shopContact.addressSubdistrict,
+  shopContact.addressDistrict,
+  "จังหวัด" + shopContact.addressProvince,
+  shopContact.addressPostalCode,
+].join(" ");
 
 export interface SocialLink {
   key: string;
