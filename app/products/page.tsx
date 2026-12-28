@@ -1,4 +1,4 @@
-import { absolute, pageMeta, productPath, StructuredData } from "../../lib/seo";
+import { absolute, breadcrumbs, pageMeta, productPath, StructuredData } from "../../lib/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -20,6 +20,14 @@ type CatalogPageProps = {
 
 const pageSize = 12;
 
+const categoryTitles: Record<ProductCategory, string> = {
+  gold: "ทองคำแท่งและทองรูปพรรณ รับซื้อ ขาย ประเมินราคา",
+  coins: "เหรียญและธนบัตรสะสม รับซื้อ ขาย ประเมินราคา",
+  amulets: "พระเครื่อง รับซื้อ ขาย ประเมินราคา",
+  jewelry: "เครื่องประดับ รับซื้อ ขาย ประเมินราคา",
+  watches: "นาฬิกาหรู รับซื้อ ขาย ประเมินราคา",
+};
+
 function readFilters(params: Awaited<CatalogPageProps["searchParams"]>) {
   const { category, page = "1", q = "" } = params;
   if (category !== undefined && (typeof category !== "string" || !isProductCategory(category))) notFound();
@@ -38,7 +46,7 @@ function catalogUrl(category: ProductCategory | null, page: number, query: strin
 export async function generateMetadata({ searchParams }: CatalogPageProps): Promise<Metadata> {
   const params = await searchParams;
   const { category, page, query } = readFilters(params);
-  const title = category ? `${categoryLabels[category]} | KORN & COINS` : "แคตตาล็อกสินค้า | KORN & COINS";
+  const title = (category ? categoryTitles[category] : "แคตตาล็อกทองคำ เหรียญ พระเครื่อง และนาฬิกา") + " | KORN & COINS";
 
   const description = category ? categoryDescriptions[category] : "เลือกชมทองคำ เหรียญ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาจาก KORN & COINS";
   const meta = pageMeta(catalogUrl(category, page, query), page > 1 ? title + " · หน้า " + page : title, description);
@@ -64,7 +72,8 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         mainEntity: { "@type": "ItemList", itemListElement: products.map((product, index) => ({
           "@type": "ListItem", position: index + 1, name: product.name, url: absolute(productPath(product.slug)),
         })) },
-      }]} />}
+      }, breadcrumbs(["หน้าแรก", "/"], ["แคตตาล็อก", "/products"],
+        ...(selectedCategory ? [[heading, catalogUrl(selectedCategory, 1, "")] as [string, string]] : []))]} />}
       <PublicNav active={selectedCategory} variant="product" mobileMenu />
 
       <main className="flex-grow">

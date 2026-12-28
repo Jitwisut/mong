@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { shopContact, socialLinks } from "./site-data";
+import { shopContact, shopFullAddress, socialLinks } from "./site-data";
 
 type FooterVariant = "home" | "product" | "contact";
 
@@ -45,7 +45,8 @@ export function SiteFooter({ variant: _variant }: SiteFooterProps) {
               รับซื้อ ขาย ประเมิน และตรวจสอบทองคำ เหรียญกษาปณ์ ธนบัตร พระเครื่อง เครื่องประดับ และนาฬิกาหรู ตรวจองค์จริงก่อนตกลงราคาทุกครั้ง
             </p>
             <div className="mt-5 space-y-1 text-sm text-on-surface-variant tabular-nums">
-              <p>{shopContact.addressPlace} {shopContact.addressFloor}</p>
+              <p>{shopFullAddress}</p>
+              <p>{shopContact.hoursLabel}</p>
               <p>
                 <a className="font-medium text-on-surface transition-colors hover:text-primary" href={shopContact.phoneHref}>
                   {shopContact.phone}

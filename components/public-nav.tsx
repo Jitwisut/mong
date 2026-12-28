@@ -143,7 +143,7 @@ export function PublicNav({ active = null, mobileMenu = true }: PublicNavProps) 
             <span>{shopContact.addressPlace} {shopContact.addressFloor}</span>
           </p>
           <div className="flex items-center gap-4 tabular-nums">
-            <span>เปิดรับชมและตรวจองค์จริงทุกวัน</span>
+            <span>{shopContact.hoursLabel}</span>
             <span aria-hidden="true" className="text-outline">·</span>
             <a className="font-medium text-on-surface transition-colors hover:text-primary" href={shopContact.phoneHref}>
               โทร {shopContact.phone}

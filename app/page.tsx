@@ -35,7 +35,7 @@ const housePrinciples = [
   {
     index: "03",
     title: "นัดชมได้ที่หน้าร้านชั้น 7",
-    detail: `${shopContact.addressPlace} เปิดต้อนรับนักสะสมและผู้เริ่มต้นทุกวัน`,
+    detail: `${shopContact.addressPlace} ${shopContact.hoursLabel}`,
   },
 ];
 
@@ -49,7 +49,7 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen bg-background text-on-background antialiased">
-      <StructuredData nodes={[store, { "@type": "WebSite", url: absolute("/"), name: store.name, inLanguage: "th", publisher: { "@id": store["@id"] } }]} />
+      <StructuredData nodes={[store, { "@type": "WebSite", "@id": absolute("/#website"), url: absolute("/"), name: store.name, alternateName: store.alternateName, inLanguage: "th", publisher: { "@id": store["@id"] } }]} />
       <PublicNav active="home" mobileMenu />
 
       <main>
